@@ -32,6 +32,7 @@ object TunnelImporter {
         val context = Application.get().applicationContext
         val futureTunnels = ArrayList<Deferred<ObservableTunnel>>()
         val throwables = ArrayList<Throwable>()
+        var link: String? = null
         try {
             val columns = arrayOf(OpenableColumns.DISPLAY_NAME)
             var name = ""
@@ -89,7 +90,11 @@ object TunnelImporter {
                 // File names from chats are often too long or hold characters a tunnel name can't.
                 val existing = Application.getTunnelManager().getTunnels()
                 name = SubscriptionManager.freeName(name) { existing.containsKey(it) }
-                futureTunnels.add(async(SupervisorJob()) { Application.getTunnelManager().create(name, Config.parse(contentResolver.openInputStream(uri)!!)) })
+                val text = contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() }
+                val config = Config.parse(text.byteInputStream())
+                futureTunnels.add(async(SupervisorJob()) { Application.getTunnelManager().create(name, config) })
+                // A comment such as "# Subscription = https://..." tells where the volume and days come from.
+                link = subscriptionComment.find(text)?.groupValues?.get(1)
             }
 
             if (futureTunnels.isEmpty()) {
@@ -107,7 +112,13 @@ object TunnelImporter {
                     null
                 }
             }
-            withContext(Dispatchers.Main.immediate) { onTunnelImportFinished(tunnels, throwables, messageCallback) }
+            withContext(Dispatchers.Main.immediate) {
+                onTunnelImportFinished(tunnels, throwables, messageCallback)
+                // Updating the link takes over the tunnel just made, because it has the same key.
+                val found = link
+                if (found != null && tunnels.isNotEmpty())
+                    SubscriptionUi.update(context, manual = true, only = SubscriptionManager.add(found))
+            }
         } catch (e: Throwable) {
             withContext(Dispatchers.Main.immediate) { onTunnelImportFinished(emptyList(), listOf(e), messageCallback) }
         }
@@ -151,5 +162,6 @@ object TunnelImporter {
         messageCallback(message)
     }
 
+    private val subscriptionComment = Regex("(?im)^[ \\t]*#[ \\t]*Subscription[ \\t]*[=:][ \\t]*(https://\\S+)")
     private const val TAG = "WireGuard/TunnelImporter"
 }

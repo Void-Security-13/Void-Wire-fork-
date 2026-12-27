@@ -47,7 +47,7 @@ object SubscriptionUi {
             .show()
     }
 
-    private fun showAdd(context: Context) {
+    fun showAdd(context: Context) {
         val input = EditText(context).apply {
             hint = "https://"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI

@@ -36,6 +36,7 @@ class SubscriptionCard(context: Context, attrs: AttributeSet?) : FrameLayout(con
         LayoutInflater.from(context).inflate(R.layout.subscription_card, this, true)
         findViewById<View>(R.id.sub_update).setOnClickListener {
             if (SubscriptionManager.current() == null) SubscriptionUi.showDialog(context)
+            else if (SubscriptionManager.chosenWithoutSubscription()) SubscriptionUi.showAdd(context)
             else SubscriptionUi.update(context, manual = true)
         }
         // With several links, tapping the name moves to the next one.
@@ -90,7 +91,8 @@ class SubscriptionCard(context: Context, attrs: AttributeSet?) : FrameLayout(con
         val days = findViewById<TextView>(R.id.sub_days)
         val bar = findViewById<UsageRingView>(R.id.sub_ring)
         findViewById<TextView>(R.id.sub_update).setText(
-            if (current == null) R.string.subscription_add else R.string.subscription_refresh
+            if (current == null || SubscriptionManager.chosenWithoutSubscription()) R.string.subscription_add
+            else R.string.subscription_refresh
         )
         val consumed = findViewById<TextView>(R.id.sub_used)
         if (current == null || usage == null) {
