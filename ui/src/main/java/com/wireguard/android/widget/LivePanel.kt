@@ -57,9 +57,11 @@ class LivePanel(context: Context, attrs: AttributeSet?) : FrameLayout(context, a
             val tunnel: ObservableTunnel? = manager.getTunnels().firstOrNull { it.state == Tunnel.State.UP }
             if (tunnel == null) {
                 last = null
+                SubscriptionManager.setActiveTunnel(null)
                 show(R.string.live_disconnected, R.color.live_off, 0, 0, "")
                 return
             }
+            SubscriptionManager.setActiveTunnel(tunnel.name)
             val statistics = manager.getTunnelStatistics(tunnel)
             val now = Sample(tunnel.name, statistics.totalRx(), statistics.totalTx(), SystemClock.elapsedRealtime())
             val before = last?.takeIf { it.name == now.name && now.at > it.at }

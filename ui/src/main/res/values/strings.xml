@@ -292,4 +292,7 @@
     <string name="alert_time_low">Less than 3 days left.</string>
     <string name="alert_time_finished">Your subscription has expired.</string>
     <string name="subscription_used">Used: %s</string>
+    <string name="subscription_show">Show</string>
+    <string name="subscription_remove">Remove</string>
+    <string name="app_update_downloading">Downloading update</string>
 </resources>

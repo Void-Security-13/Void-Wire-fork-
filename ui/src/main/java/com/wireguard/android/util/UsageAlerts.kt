@@ -44,7 +44,13 @@ object UsageAlerts {
     }
 
     fun check(context: Context) {
-        val usage = SubscriptionManager.usage ?: return
+        val all = SubscriptionManager.list()
+        for (subscription in all)
+            checkOne(context, subscription, if (all.size > 1) subscription.name + ": " else "")
+    }
+
+    private fun checkOne(context: Context, subscription: SubscriptionManager.Subscription, prefix: String) {
+        val usage = subscription.usage ?: return
         val messages = ArrayList<Int>()
         val levels = StringBuilder()
         if (usage.total > 0) {
@@ -69,17 +75,17 @@ object UsageAlerts {
         }
         val prefs = context.getSharedPreferences("alerts", Context.MODE_PRIVATE)
         val level = levels.toString()
-        if (level == prefs.getString("level", "")) return
+        if (level == prefs.getString(subscription.url, "")) return
         val manager = NotificationManagerCompat.from(context)
         if (messages.isNotEmpty()) {
             // Left unrecorded, so it is shown once notifications are allowed.
             if (!manager.areNotificationsEnabled()) return
-            post(context, manager, messages.joinToString("\n") { context.getString(it) })
+            post(context, manager, subscription.url.hashCode(), prefix + messages.joinToString("\n") { context.getString(it) })
         }
-        prefs.edit().putString("level", level).apply()
+        prefs.edit().putString(subscription.url, level).apply()
     }
 
-    private fun post(context: Context, manager: NotificationManagerCompat, text: String) {
+    private fun post(context: Context, manager: NotificationManagerCompat, id: Int, text: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(
                 NotificationChannel(CHANNEL, context.getString(R.string.alert_channel), NotificationManager.IMPORTANCE_DEFAULT)
@@ -94,7 +100,7 @@ object UsageAlerts {
             .setAutoCancel(true)
             .build()
         try {
-            manager.notify(1, notification)
+            manager.notify(id, notification)
         } catch (e: SecurityException) {
             // Permission was withdrawn between the check and the post.
         }
@@ -103,8 +109,8 @@ object UsageAlerts {
 
 class UsageWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result = try {
-        SubscriptionManager.refreshUsage()
-        UsageAlerts.check(applicationContext)
+        for (subscription in SubscriptionManager.list())
+            SubscriptionManager.refreshUsage(subscription.url)
         Result.success()
     } catch (e: java.io.IOException) {
         Result.retry()

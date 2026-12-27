@@ -288,4 +288,7 @@
     <string name="alert_time_low">کمتر از ۳ روز باقی مانده.</string>
     <string name="alert_time_finished">اشتراک شما منقضی شد.</string>
     <string name="subscription_used">مصرف‌شده: %s</string>
+    <string name="subscription_show">نمایش</string>
+    <string name="subscription_remove">حذف</string>
+    <string name="app_update_downloading">در حال دانلود آپدیت</string>
 </resources>

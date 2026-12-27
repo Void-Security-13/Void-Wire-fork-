@@ -29,8 +29,13 @@ class SubscriptionCard(context: Context, attrs: AttributeSet?) : FrameLayout(con
     init {
         LayoutInflater.from(context).inflate(R.layout.subscription_card, this, true)
         findViewById<View>(R.id.sub_update).setOnClickListener {
-            if (SubscriptionManager.url.isEmpty()) SubscriptionUi.showDialog(context)
+            if (SubscriptionManager.current() == null) SubscriptionUi.showDialog(context)
             else SubscriptionUi.update(context, manual = true)
+        }
+        // With several links, tapping the name moves to the next one.
+        findViewById<View>(R.id.sub_name).setOnClickListener {
+            SubscriptionManager.selectNext()
+            refresh()
         }
     }
 
@@ -53,7 +58,7 @@ class SubscriptionCard(context: Context, attrs: AttributeSet?) : FrameLayout(con
 
     private suspend fun fetchUsage() {
         try {
-            SubscriptionManager.refreshUsage()
+            SubscriptionManager.current()?.let { SubscriptionManager.refreshUsage(it.url) }
         } catch (e: IOException) {
             // Offline or server unreachable: keep the last figures.
         }
@@ -66,12 +71,19 @@ class SubscriptionCard(context: Context, attrs: AttributeSet?) : FrameLayout(con
     }
 
     private fun refresh() {
-        val usage = SubscriptionManager.usage
+        val current = SubscriptionManager.current()
+        val usage = current?.usage
+        val all = SubscriptionManager.list()
+        findViewById<TextView>(R.id.sub_name).apply {
+            visibility = if (all.size > 1) View.VISIBLE else View.GONE
+            if (current != null)
+                text = "⇄ ${current.name}  (${all.indexOfFirst { it.url == current.url } + 1}/${all.size})"
+        }
         val data = findViewById<TextView>(R.id.sub_data)
         val days = findViewById<TextView>(R.id.sub_days)
         val bar = findViewById<UsageRingView>(R.id.sub_ring)
         findViewById<TextView>(R.id.sub_update).setText(
-            if (SubscriptionManager.url.isEmpty()) R.string.subscription_add else R.string.subscription_refresh
+            if (current == null) R.string.subscription_add else R.string.subscription_refresh
         )
         val consumed = findViewById<TextView>(R.id.sub_used)
         if (usage == null) {
@@ -81,15 +93,15 @@ class SubscriptionCard(context: Context, attrs: AttributeSet?) : FrameLayout(con
             bar.setFraction(0f)
             return
         }
-        val used = SubscriptionManager.usedNow
+        val used = SubscriptionManager.usedNow(current)
         consumed.text = context.getString(R.string.subscription_used, formatBytes(used))
         if (usage.total <= 0) {
             data.setText(R.string.subscription_unlimited)
-            bar.setFraction(0f)
+            bar.setFraction(1f)
         } else {
             data.text = formatBytes((usage.total - used).coerceAtLeast(0))
-            // The ring fills with what has been consumed.
-            bar.setFraction((used.toDouble() / usage.total).toFloat())
+            // The ring starts full and empties as data is consumed.
+            bar.setFraction(((usage.total - used).coerceAtLeast(0).toDouble() / usage.total).toFloat())
         }
         val seconds = usage.expire - System.currentTimeMillis() / 1000
         days.text = when {
