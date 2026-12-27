@@ -32,6 +32,8 @@ import com.wireguard.android.util.AppUpdate
 import com.wireguard.android.util.SubscriptionManager
 import com.wireguard.android.util.SubscriptionUi
 import com.wireguard.android.util.TunnelImporter
+import com.wireguard.android.util.UsageAlerts
+import com.wireguard.android.util.VpnNotification
 import kotlinx.coroutines.launch
 
 /**
@@ -197,6 +199,8 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
         if (SubscriptionManager.isDue())
             SubscriptionUi.update(this, manual = false)
         AppUpdate.check(this, manual = false)
+        UsageAlerts.requestPermission(this)
+        VpnNotification.resume()
     }
 
     override fun onSelectedTunnelChanged(

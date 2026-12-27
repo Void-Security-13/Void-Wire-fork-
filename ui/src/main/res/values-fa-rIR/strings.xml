@@ -298,4 +298,11 @@
     <string name="subscription_tap_to_add">＋ افزودن اشتراک</string>
     <string name="subscription_no_figures">هنوز اطلاعاتی دریافت نشده</string>
     <string name="subscription_menu_update">آپدیت کانفیگ‌ها</string>
+    <string name="control_channel">کنترل وی‌پی‌ان</string>
+    <string name="control_connected">متصل</string>
+    <string name="control_disconnected">قطع</string>
+    <string name="control_start">روشن</string>
+    <string name="control_stop">خاموش</string>
+    <string name="control_exit">خروج</string>
+    <string name="control_open_first">اول برنامه را باز کن و یک بار وصل شو</string>
 </resources>

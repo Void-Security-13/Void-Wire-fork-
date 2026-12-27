@@ -302,4 +302,11 @@
     <string name="subscription_tap_to_add">＋ Add subscription</string>
     <string name="subscription_no_figures">No figures yet</string>
     <string name="subscription_menu_update">Update configs</string>
+    <string name="control_channel">VPN control</string>
+    <string name="control_connected">Connected</string>
+    <string name="control_disconnected">Disconnected</string>
+    <string name="control_start">Start</string>
+    <string name="control_stop">Stop</string>
+    <string name="control_exit">Exit</string>
+    <string name="control_open_first">Open the app and connect once first</string>
 </resources>
