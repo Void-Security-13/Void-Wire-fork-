@@ -1,6 +1,8 @@
 #!/bin/sh
 # Installs the APK on the emulator, opens it twice and fails on any crash.
-adb install "$1" || exit 1
+# -g grants the permissions up front: an open permission dialog would otherwise
+# come back after force-stop instead of the app, which looks like a crash.
+adb install -g "$1" || exit 1
 adb logcat -c
 for round in 1 2; do
   adb shell am start -W -n com.voidwire.app/com.wireguard.android.activity.MainActivity
