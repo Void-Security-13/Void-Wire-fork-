@@ -43,6 +43,18 @@ object SubscriptionManager {
     /** Traffic in bytes and expiry in epoch seconds; zero total or expiry means unlimited. */
     data class Usage(val used: Long, val total: Long, val expire: Long)
 
+    // Tunnel traffic seen on this phone, so the figures move between two panel reports.
+    private var counted = 0L
+    private var countedAtReport = 0L
+
+    fun addTraffic(bytes: Long) {
+        counted += bytes
+    }
+
+    /** The panel's figure plus what has passed through the tunnel since it was read. */
+    val usedNow: Long
+        get() = (usage?.used ?: 0) + (counted - countedAtReport)
+
     val usage: Usage?
         get() = if (prefs.contains("total")) Usage(prefs.getLong("used", 0), prefs.getLong("total", 0), prefs.getLong("expire", 0)) else null
 
@@ -55,6 +67,7 @@ object SubscriptionManager {
         val values = header?.split(';')?.associate {
             it.substringBefore('=').trim().lowercase() to (it.substringAfter('=', "").trim().toLongOrNull() ?: 0)
         } ?: return
+        countedAtReport = counted
         prefs.edit()
             .putLong("used", (values["upload"] ?: 0) + (values["download"] ?: 0))
             .putLong("total", values["total"] ?: 0)

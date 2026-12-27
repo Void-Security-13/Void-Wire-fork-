@@ -13,10 +13,17 @@ import android.widget.TextView
 import com.wireguard.android.R
 import com.wireguard.android.util.SubscriptionManager
 import com.wireguard.android.util.SubscriptionUi
+import com.wireguard.android.util.applicationScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.io.IOException
 import java.util.Locale
 
 /** Remaining traffic and days, with the update button. */
 class SubscriptionCard(context: Context, attrs: AttributeSet?) : FrameLayout(context, attrs) {
+    private var job: Job? = null
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> post { refresh() } }
 
     init {
@@ -31,9 +38,29 @@ class SubscriptionCard(context: Context, attrs: AttributeSet?) : FrameLayout(con
         super.onAttachedToWindow()
         SubscriptionManager.observe(listener, true)
         refresh()
+        // Redraw every second; ask the panel for fresh figures every 15 seconds while on screen.
+        job = applicationScope.launch {
+            var seconds = 0
+            while (isActive) {
+                if (windowVisibility == View.VISIBLE) {
+                    if (seconds++ % 15 == 0) launch { fetchUsage() }
+                    refresh()
+                } else seconds = 0
+                delay(1000)
+            }
+        }
+    }
+
+    private suspend fun fetchUsage() {
+        try {
+            SubscriptionManager.refreshUsage()
+        } catch (e: IOException) {
+            // Offline or server unreachable: keep the last figures.
+        }
     }
 
     override fun onDetachedFromWindow() {
+        job?.cancel()
         SubscriptionManager.observe(listener, false)
         super.onDetachedFromWindow()
     }
@@ -46,19 +73,23 @@ class SubscriptionCard(context: Context, attrs: AttributeSet?) : FrameLayout(con
         findViewById<TextView>(R.id.sub_update).setText(
             if (SubscriptionManager.url.isEmpty()) R.string.subscription_add else R.string.subscription_refresh
         )
+        val consumed = findViewById<TextView>(R.id.sub_used)
         if (usage == null) {
+            consumed.text = ""
             data.text = "—"
             days.text = "—"
             bar.setFraction(0f)
             return
         }
+        val used = SubscriptionManager.usedNow
+        consumed.text = context.getString(R.string.subscription_used, formatBytes(used))
         if (usage.total <= 0) {
             data.setText(R.string.subscription_unlimited)
-            bar.setFraction(1f)
+            bar.setFraction(0f)
         } else {
-            val left = (usage.total - usage.used).coerceAtLeast(0)
-            data.text = formatBytes(left)
-            bar.setFraction((left.toDouble() / usage.total).toFloat())
+            data.text = formatBytes((usage.total - used).coerceAtLeast(0))
+            // The ring fills with what has been consumed.
+            bar.setFraction((used.toDouble() / usage.total).toFloat())
         }
         val seconds = usage.expire - System.currentTimeMillis() / 1000
         days.text = when {

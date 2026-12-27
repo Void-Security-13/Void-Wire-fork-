@@ -16,6 +16,7 @@ import com.wireguard.android.Application
 import com.wireguard.android.R
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.android.model.ObservableTunnel
+import com.wireguard.android.util.SubscriptionManager
 import com.wireguard.android.util.applicationScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -63,6 +64,8 @@ class LivePanel(context: Context, attrs: AttributeSet?) : FrameLayout(context, a
             val now = Sample(tunnel.name, statistics.totalRx(), statistics.totalTx(), SystemClock.elapsedRealtime())
             val before = last?.takeIf { it.name == now.name && now.at > it.at }
             last = now
+            if (before != null)
+                SubscriptionManager.addTraffic((now.rx - before.rx + now.tx - before.tx).coerceAtLeast(0))
             val down = before?.let { (now.rx - it.rx).coerceAtLeast(0) * 1000 / (now.at - it.at) } ?: 0
             val up = before?.let { (now.tx - it.tx).coerceAtLeast(0) * 1000 / (now.at - it.at) } ?: 0
             // WireGuard renews its handshake every two minutes while traffic flows.

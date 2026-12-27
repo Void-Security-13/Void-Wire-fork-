@@ -111,9 +111,13 @@ class UsageRingView(context: Context, attrs: AttributeSet?) : View(context, attr
         color = tint
     }
 
+    private var target = 0f
+
     fun setFraction(fraction: Float) {
+        if (fraction == target && shown == target) return
+        target = fraction.coerceIn(0f, 1f)
         grow?.cancel()
-        grow = ValueAnimator.ofFloat(shown, fraction.coerceIn(0f, 1f)).apply {
+        grow = ValueAnimator.ofFloat(shown, target).apply {
             duration = 900
             addUpdateListener { shown = it.animatedValue as Float; invalidate() }
             start()
