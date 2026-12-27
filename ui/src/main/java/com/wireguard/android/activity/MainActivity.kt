@@ -4,19 +4,26 @@
  */
 package com.wireguard.android.activity
 
+import android.content.ContentResolver
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.addCallback
 import androidx.appcompat.app.ActionBar
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.content.IntentCompat
 import androidx.core.os.LocaleListCompat
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.FragmentTransaction
 import androidx.fragment.app.commit
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.wireguard.android.R
 import com.wireguard.android.fragment.TunnelDetailFragment
 import com.wireguard.android.fragment.TunnelEditorFragment
@@ -24,6 +31,8 @@ import com.wireguard.android.model.ObservableTunnel
 import com.wireguard.android.util.AppUpdate
 import com.wireguard.android.util.SubscriptionManager
 import com.wireguard.android.util.SubscriptionUi
+import com.wireguard.android.util.TunnelImporter
+import kotlinx.coroutines.launch
 
 /**
  * CRUD interface for WireGuard tunnels. This activity serves as the main entry point to the
@@ -71,6 +80,43 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
         supportFragmentManager.addOnBackStackChangedListener(this)
         backPressedCallback = onBackPressedDispatcher.addCallback(this) { handleBackPressed() }
         onBackStackChanged()
+        // Not again after rotation or when reopened from the recent apps list.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0)
+            offerImport(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        offerImport(intent)
+    }
+
+    /** A config file opened with, or shared to, the app. Any app can send one, so ask first. */
+    private fun offerImport(intent: Intent) {
+        val uri = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            else -> null
+        } ?: return
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT) return
+        val name = try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(0) else null
+            }
+        } catch (e: Exception) {
+            null
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.import_file_title)
+            .setMessage(name ?: uri.lastPathSegment)
+            .setPositiveButton(R.string.import_file_confirm) { _, _ ->
+                lifecycleScope.launch {
+                    TunnelImporter.importTunnel(contentResolver, uri) {
+                        Toast.makeText(applicationContext, it, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {

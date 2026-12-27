@@ -36,6 +36,7 @@ import com.wireguard.android.model.ObservableTunnel
 import com.wireguard.android.updater.SnackbarUpdateShower
 import com.wireguard.android.util.ErrorMessages
 import com.wireguard.android.util.QrCodeFromFileScanner
+import com.wireguard.android.util.SubscriptionManager
 import com.wireguard.android.util.TunnelImporter
 import com.wireguard.android.widget.MultiselectableRelativeLayout
 import kotlinx.coroutines.SupervisorJob
@@ -177,6 +178,7 @@ class TunnelListFragment : BaseFragment() {
                 binding.fragment = this@TunnelListFragment
                 binding.root.setOnClickListener {
                     if (actionMode == null) {
+                        SubscriptionManager.selectByTunnel(item.name)
                         selectedTunnel = item
                     } else {
                         actionModeListener.toggleItemChecked(position)

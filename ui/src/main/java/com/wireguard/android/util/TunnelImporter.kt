@@ -86,6 +86,9 @@ object TunnelImporter {
                     }
                 }
             } else {
+                // File names from chats are often too long or hold characters a tunnel name can't.
+                val existing = Application.getTunnelManager().getTunnels()
+                name = SubscriptionManager.freeName(name) { existing.containsKey(it) }
                 futureTunnels.add(async(SupervisorJob()) { Application.getTunnelManager().create(name, Config.parse(contentResolver.openInputStream(uri)!!)) })
             }
 

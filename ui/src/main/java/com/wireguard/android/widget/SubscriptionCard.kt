@@ -24,7 +24,13 @@ import java.util.Locale
 /** Remaining traffic and days, with the update button. */
 class SubscriptionCard(context: Context, attrs: AttributeSet?) : FrameLayout(context, attrs) {
     private var job: Job? = null
-    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> post { refresh() } }
+    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        post {
+            refresh()
+            // Another subscription came on screen: don't wait for the next round to get its figures.
+            if (key == "selected") applicationScope.launch { fetchUsage() }
+        }
+    }
 
     init {
         LayoutInflater.from(context).inflate(R.layout.subscription_card, this, true)

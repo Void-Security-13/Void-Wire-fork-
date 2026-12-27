@@ -68,6 +68,28 @@
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
             </intent-filter>
+
+            <!-- Opening or sharing a .conf file. File managers don't agree on its type. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/x-wireguard-config" />
+                <data android:mimeType="application/x-wireguard-profile" />
+                <data android:mimeType="application/conf" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/x-wireguard-config" />
+                <data android:mimeType="application/x-wireguard-profile" />
+                <data android:mimeType="application/conf" />
+            </intent-filter>
         </activity>
 
         <activity

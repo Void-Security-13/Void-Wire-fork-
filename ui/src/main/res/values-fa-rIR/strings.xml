@@ -291,4 +291,6 @@
     <string name="subscription_show">نمایش</string>
     <string name="subscription_remove">حذف</string>
     <string name="app_update_downloading">در حال دانلود آپدیت</string>
+    <string name="import_file_title">این کانفیگ وارد شود؟</string>
+    <string name="import_file_confirm">وارد کن</string>
 </resources>

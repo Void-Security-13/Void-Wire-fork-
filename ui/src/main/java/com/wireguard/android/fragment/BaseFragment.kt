@@ -24,6 +24,7 @@ import com.wireguard.android.databinding.TunnelDetailFragmentBinding
 import com.wireguard.android.databinding.TunnelListItemBinding
 import com.wireguard.android.model.ObservableTunnel
 import com.wireguard.android.util.ErrorMessages
+import com.wireguard.android.util.SubscriptionManager
 import kotlinx.coroutines.launch
 
 /**
@@ -65,6 +66,7 @@ abstract class BaseFragment : Fragment(), OnSelectedTunnelChangedListener {
             else -> return
         } ?: return
         val activity = activity ?: return
+        SubscriptionManager.selectByTunnel(tunnel.name)
         activity.lifecycleScope.launch {
             if (Application.getBackend() is GoBackend) {
                 try {

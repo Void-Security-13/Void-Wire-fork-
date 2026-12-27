@@ -86,6 +86,11 @@ object SubscriptionManager {
         prefs.edit().putString("selected", url).apply()
     }
 
+    /** Brings the subscription that owns [tunnel] on screen; other tunnels change nothing. */
+    fun selectByTunnel(tunnel: String) {
+        ownerOf(tunnel)?.let { select(it) }
+    }
+
     fun selectNext() {
         val all = list()
         if (all.size < 2) return
@@ -311,7 +316,7 @@ object SubscriptionManager {
 
     private fun stripUsage(name: String) = name.replace(usageSuffix, "")
 
-    private fun freeName(remark: String, taken: (String) -> Boolean): String {
+    internal fun freeName(remark: String, taken: (String) -> Boolean): String {
         val base = stripUsage(remark.replace(Regex("[^a-zA-Z0-9_=+.-]+"), "-").trim('-', '.')).trim('-', '.')
             .take(Tunnel.NAME_MAX_LENGTH).ifEmpty { "VoidWire" }
         var name = base
