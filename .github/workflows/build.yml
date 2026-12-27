@@ -1,57 +1,38 @@
-name: Build APK
+name: Build Windows
 on:
   push:
+    branches: [windows]
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
   build:
-    runs-on: ubuntu-latest
-    env:
-      VOID_BUILD: ${{ github.run_number }}
-      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-      VOID_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - name: Load the signing key
-        if: env.KEYSTORE_BASE64 != ''
+      - name: Build tunnel.dll from WireGuard's source
+        shell: cmd
         run: |
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/voidwire.jks"
-          echo "VOID_KEYSTORE=$RUNNER_TEMP/voidwire.jks" >> "$GITHUB_ENV"
-          # Fail fast, before the long build, and say which secret is wrong.
-          size=$(wc -c < "$RUNNER_TEMP/voidwire.jks")
-          echo "keystore bytes: $size"
-          echo "keystore sha: $(sha256sum "$RUNNER_TEMP/voidwire.jks" | cut -c1-16)"
-          keytool -list -keystore "$RUNNER_TEMP/voidwire.jks" -storepass:env VOID_KEYSTORE_PASSWORD > /dev/null || { echo "::error::Signing secrets do not match (keystore bytes: $size)"; exit 1; }
-      - run: ./gradlew :ui:assembleDebug :ui:assembleRelease
-      - name: Allow the emulator to use KVM
-        if: env.KEYSTORE_BASE64 != ''
+          git clone --depth 1 https://github.com/WireGuard/wireguard-windows wg || exit /b 1
+          call wg\embeddable-dll-service\build.bat || exit /b 1
+      - name: Get WireGuard's signed driver library
+        shell: pwsh
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Start the release APK on an emulator
-        if: env.KEYSTORE_BASE64 != ''
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          arch: x86_64
-          script: sh ci/smoke.sh ui/build/outputs/apk/release/ui-release.apk
-      - name: Publish the signed release
-        if: env.KEYSTORE_BASE64 != '' && github.ref == 'refs/heads/void-wire'
+          Invoke-WebRequest https://download.wireguard.com/wireguard-nt/wireguard-nt-1.1.zip -OutFile nt.zip
+          if ((Get-FileHash nt.zip).Hash -ne 'dceb30a9bc4be48cce0f74160fc88a585a2c2627366e8f846fc6658f9038dace') { throw 'wireguard-nt hash mismatch' }
+          Expand-Archive nt.zip nt
+      - name: Build the app
+        shell: pwsh
+        run: |
+          dotnet build windows/VoidWire.csproj -c Release -o out
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item wg/embeddable-dll-service/amd64/tunnel.dll out/
+          Copy-Item nt/wireguard-nt/bin/amd64/wireguard.dll out/
+          Remove-Item out/*.pdb -ErrorAction SilentlyContinue
+          Compress-Archive out/* VoidWire-Windows.zip
+      # A pre-release, so the Android app's update check never sees it.
+      - name: Publish
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          cp ui/build/outputs/apk/release/ui-release.apk VoidWire.apk
-          gh release create "build-$((1000 + VOID_BUILD))" VoidWire.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Void Wire 1.0.$VOID_BUILD" --notes "Void Wire 1.0.$VOID_BUILD" --latest
-      - uses: actions/upload-artifact@v4
-        if: env.KEYSTORE_BASE64 == ''
-        with:
-          name: VoidWire-test-apk
-          path: ui/build/outputs/apk/debug/*.apk
+        run: gh release create "windows-${{ github.run_number }}-${{ github.run_attempt }}" VoidWire-Windows.zip --prerelease --latest=false --title "Void Wire for Windows (test ${{ github.run_number }})" --notes "Unzip and run VoidWire.exe (Windows 10/11, 64-bit)." --target "${{ github.sha }}"
