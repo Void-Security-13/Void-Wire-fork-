@@ -10,22 +10,31 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build tunnel.dll from WireGuard's source
-        shell: cmd
-        run: |
-          git clone --depth 1 https://github.com/WireGuard/wireguard-windows wg || exit /b 1
-          call wg\embeddable-dll-service\build.bat || exit /b 1
-      - name: Get WireGuard's signed driver library
-        shell: pwsh
-        run: |
-          Invoke-WebRequest https://download.wireguard.com/wireguard-nt/wireguard-nt-1.1.zip -OutFile nt.zip
-          if ((Get-FileHash nt.zip).Hash -ne 'dceb30a9bc4be48cce0f74160fc88a585a2c2627366e8f846fc6658f9038dace') { throw 'wireguard-nt hash mismatch' }
-          Expand-Archive nt.zip nt
-      - name: Build the app
+      # First, so a mistake in the app shows up before the slow downloads.
+      - name: Compile the app
         shell: pwsh
         run: |
           dotnet build windows/VoidWire.csproj -c Release -o out
           if ($LASTEXITCODE) { exit 1 }
+      - name: Build tunnel.dll from WireGuard's source
+        shell: cmd
+        run: |
+          git clone --depth 1 https://github.com/WireGuard/wireguard-windows wg || exit /b 1
+          rem download.wireguard.com sometimes answers 502, so try a few times.
+          for /l %%i in (1,1,8) do (
+            call wg\embeddable-dll-service\build.bat && exit /b 0
+            ping -n 61 127.0.0.1 >nul
+          )
+          exit /b 1
+      - name: Get WireGuard's signed driver library
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -MaximumRetryCount 8 -RetryIntervalSec 60 https://download.wireguard.com/wireguard-nt/wireguard-nt-1.1.zip -OutFile nt.zip
+          if ((Get-FileHash nt.zip).Hash -ne 'dceb30a9bc4be48cce0f74160fc88a585a2c2627366e8f846fc6658f9038dace') { throw 'wireguard-nt hash mismatch' }
+          Expand-Archive nt.zip nt
+      - name: Package
+        shell: pwsh
+        run: |
           Copy-Item wg/embeddable-dll-service/amd64/tunnel.dll out/
           Copy-Item nt/wireguard-nt/bin/amd64/wireguard.dll out/
           Remove-Item out/*.pdb -ErrorAction SilentlyContinue
