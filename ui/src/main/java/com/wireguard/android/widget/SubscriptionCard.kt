@@ -93,7 +93,7 @@ class SubscriptionCard(context: Context, attrs: AttributeSet?) : FrameLayout(con
             if (current == null) R.string.subscription_add else R.string.subscription_refresh
         )
         val consumed = findViewById<TextView>(R.id.sub_used)
-        if (usage == null) {
+        if (current == null || usage == null) {
             consumed.text = if (orphan) context.getString(R.string.subscription_none_for_config) else ""
             data.text = "—"
             days.text = "—"
