@@ -12,6 +12,8 @@ import android.view.View
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.addCallback
 import androidx.appcompat.app.ActionBar
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.FragmentTransaction
 import androidx.fragment.app.commit
@@ -62,6 +64,9 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
         super.onCreate(savedInstanceState)
         setContentView(R.layout.main_activity)
         actionBar = supportActionBar
+        actionBar?.setLogo(R.drawable.ic_tile)
+        actionBar?.setDisplayUseLogoEnabled(true)
+        actionBar?.setDisplayShowHomeEnabled(true)
         isTwoPaneLayout = findViewById<View?>(R.id.master_detail_wrapper) != null
         supportFragmentManager.addOnBackStackChangedListener(this)
         backPressedCallback = onBackPressedDispatcher.addCallback(this) { handleBackPressed() }
@@ -98,6 +103,12 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
 
             R.id.menu_app_update -> {
                 AppUpdate.check(this, manual = true)
+                true
+            }
+
+            R.id.menu_language -> {
+                val persian = resources.configuration.locales[0].language == "fa"
+                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(if (persian) "en" else "fa-IR"))
                 true
             }
 

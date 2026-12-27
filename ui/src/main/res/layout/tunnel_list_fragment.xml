@@ -43,6 +43,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 
+        <com.wireguard.android.widget.LivePanel
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"

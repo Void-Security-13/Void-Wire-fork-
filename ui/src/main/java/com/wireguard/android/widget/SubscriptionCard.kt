@@ -10,14 +10,12 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
 import com.wireguard.android.R
 import com.wireguard.android.util.SubscriptionManager
 import com.wireguard.android.util.SubscriptionUi
 import java.util.Locale
 
-/** Remaining traffic and days, with the update and language buttons. */
+/** Remaining traffic and days, with the update button. */
 class SubscriptionCard(context: Context, attrs: AttributeSet?) : FrameLayout(context, attrs) {
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> post { refresh() } }
 
@@ -26,10 +24,6 @@ class SubscriptionCard(context: Context, attrs: AttributeSet?) : FrameLayout(con
         findViewById<View>(R.id.sub_update).setOnClickListener {
             if (SubscriptionManager.url.isEmpty()) SubscriptionUi.showDialog(context)
             else SubscriptionUi.update(context, manual = true)
-        }
-        findViewById<View>(R.id.sub_language).setOnClickListener {
-            val persian = resources.configuration.locales[0].language == "fa"
-            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(if (persian) "en" else "fa-IR"))
         }
     }
 

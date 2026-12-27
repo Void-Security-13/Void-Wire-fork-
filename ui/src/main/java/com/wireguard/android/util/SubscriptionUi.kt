@@ -3,6 +3,7 @@
  */
 package com.wireguard.android.util
 
+import android.app.Activity
 import android.content.Context
 import android.text.InputType
 import android.util.Log
@@ -42,6 +43,8 @@ object SubscriptionUi {
         applicationScope.launch {
             val message = try {
                 val count = SubscriptionManager.update(allowReconnect = manual)
+                if (context is Activity && !context.isFinishing) UsageAlerts.requestPermission(context)
+                UsageAlerts.check(appContext)
                 context.getString(R.string.subscription_updated, count)
             } catch (e: Throwable) {
                 Log.e("VoidWire/Subscription", "Update failed: ${e.javaClass.simpleName}")

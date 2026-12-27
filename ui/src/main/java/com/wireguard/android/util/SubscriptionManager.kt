@@ -60,6 +60,7 @@ object SubscriptionManager {
             .putLong("total", values["total"] ?: 0)
             .putLong("expire", values["expire"] ?: 0)
             .apply()
+        UsageAlerts.check(Application.get())
     }
 
     fun isDue() = url.isNotEmpty() && System.currentTimeMillis() - prefs.getLong("updated", 0) > AUTO_UPDATE_INTERVAL
@@ -91,6 +92,24 @@ object SubscriptionManager {
             apply(entries)
             prefs.edit().putLong("updated", System.currentTimeMillis()).apply()
             entries.size
+        }
+    }
+
+    /** Reads only the usage figures; tunnels are left alone. */
+    suspend fun refreshUsage(): Unit = withContext(Dispatchers.IO) {
+        val address = url
+        if (!address.startsWith("https://")) return@withContext
+        val connection = URL(address).openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = 15000
+            connection.readTimeout = 15000
+            connection.useCaches = false
+            connection.setRequestProperty("User-Agent", "VoidWire")
+            if (connection.responseCode != HttpURLConnection.HTTP_OK)
+                throw IOException("HTTP ${connection.responseCode}")
+            saveUsage(connection.getHeaderField("Subscription-Userinfo"))
+        } finally {
+            connection.disconnect()
         }
     }
 
@@ -146,6 +165,9 @@ object SubscriptionManager {
             if (tunnel == null) {
                 tunnel = manager.create(freeName(entry.remark) { tunnels.containsKey(it) }, configs[index])
             } else {
+                val clean = stripUsage(tunnel.name)
+                if (clean != tunnel.name && clean.isNotEmpty() && !tunnels.containsKey(clean))
+                    manager.setTunnelName(tunnel, clean)
                 val old = tunnel.getConfigAsync()
                 val merged = keepAppFilters(old, configs[index])
                 if (old != merged) manager.setTunnelConfig(tunnel, merged)
@@ -176,8 +198,12 @@ object SubscriptionManager {
         return Config.Builder().setInterface(builder.build()).addPeers(new.peers).build()
     }
 
+    private val usageSuffix = Regex("([-_.]+([0-9]+([.][0-9]+)?(B|KB|MB|GB|TB)|[0-9]+[DHM]))+[-_.]*$", RegexOption.IGNORE_CASE)
+
+    private fun stripUsage(name: String) = name.replace(usageSuffix, "")
+
     private fun freeName(remark: String, taken: (String) -> Boolean): String {
-        val base = remark.replace(Regex("[^a-zA-Z0-9_=+.-]+"), "-").trim('-', '.')
+        val base = stripUsage(remark.replace(Regex("[^a-zA-Z0-9_=+.-]+"), "-").trim('-', '.')).trim('-', '.')
             .take(Tunnel.NAME_MAX_LENGTH).ifEmpty { "VoidWire" }
         var name = base
         var number = 2

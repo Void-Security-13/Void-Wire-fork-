@@ -277,4 +277,14 @@
     <string name="app_update_download">دانلود</string>
     <string name="app_update_none">آخرین نسخه را داری</string>
     <string name="app_update_failed">بررسی آپدیت ناموفق بود</string>
+    <string name="live_connected">● متصل</string>
+    <string name="live_waiting">● در انتظار سرور…</string>
+    <string name="live_disconnected">● قطع</string>
+    <string name="live_download">↓ دانلود</string>
+    <string name="live_upload">↑ آپلود</string>
+    <string name="alert_channel">هشدار حجم و زمان</string>
+    <string name="alert_data_low">حجم سرویس رو به تمام شدن است.</string>
+    <string name="alert_data_finished">حجم سرویس تمام شد.</string>
+    <string name="alert_time_low">کمتر از ۳ روز باقی مانده.</string>
+    <string name="alert_time_finished">اشتراک شما منقضی شد.</string>
 </resources>

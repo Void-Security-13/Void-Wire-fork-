@@ -1,22 +1,20 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-  ~ Copyright © 2017-2025 WireGuard LLC. All Rights Reserved.
-  ~ SPDX-License-Identifier: Apache-2.0
-  -->
+<?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
         android:id="@+id/menu_subscription"
         android:title="@string/subscription_title"
-        app:showAsAction="always|withText" />
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_language"
+        android:title="@string/language_switch"
+        app:showAsAction="never" />
     <item
         android:id="@+id/menu_app_update"
         android:title="@string/app_update_check"
         app:showAsAction="never" />
     <item
         android:id="@+id/menu_settings"
-        android:alphabeticShortcut="s"
-        android:icon="@drawable/ic_settings"
-        android:orderInCategory="1000"
         android:title="@string/settings"
-        app:showAsAction="always" />
+        app:showAsAction="never" />
 </menu>

@@ -23,8 +23,8 @@
                 android:layout_height="match_parent" />
 
             <ImageView
-                android:layout_width="124dp"
-                android:layout_height="124dp"
+                android:layout_width="142dp"
+                android:layout_height="142dp"
                 android:layout_gravity="center"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_launcher_foreground" />
@@ -93,12 +93,4 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
         app:shapeAppearanceOverlay="@style/VoidCutButton" />
-
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/sub_language"
-        style="?attr/borderlessButtonStyle"
-        android:layout_width="wrap_content"
-        android:layout_height="40dp"
-        android:layout_gravity="center_horizontal"
-        android:text="@string/language_switch" />
 </com.wireguard.android.widget.CutCardLayout>
