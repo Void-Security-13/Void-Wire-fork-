@@ -65,10 +65,20 @@ object SubscriptionManager {
         list.firstOrNull { it.getString("url") == url }?.let { change(it); store(list) }
     }
 
+    private fun owned(entry: JSONObject): List<String> {
+        val map = entry.optJSONObject("tunnels")
+        return map?.keys()?.asSequence()?.map { map.getString(it) }?.toList().orEmpty()
+    }
+
+    /** Configs the link was added for by hand: updates never create or delete them. */
+    private fun linked(entry: JSONObject): List<String> {
+        val array = entry.optJSONArray("linked") ?: return emptyList()
+        return List(array.length()) { array.getString(it) }
+    }
+
     private fun toSubscription(entry: JSONObject): Subscription {
         val url = entry.getString("url")
-        val tunnels = entry.optJSONObject("tunnels")
-        val first = tunnels?.keys()?.asSequence()?.firstOrNull()?.let { tunnels.getString(it) }
+        val first = owned(entry).firstOrNull() ?: linked(entry).firstOrNull()
         val usage = if (entry.has("total")) Usage(entry.optLong("used"), entry.optLong("total"), entry.optLong("expire")) else null
         return Subscription(url, first ?: url.substringAfter("://").substringBefore('/'), usage)
     }
@@ -125,17 +135,70 @@ object SubscriptionManager {
             val entry = entries().firstOrNull { it.getString("url") == url } ?: return@withContext
             val manager = Application.getTunnelManager()
             val tunnels = manager.getTunnels()
-            val owned = entry.optJSONObject("tunnels") ?: JSONObject()
-            for (key in owned.keys().asSequence().toList())
-                tunnels[owned.getString(key)]?.let { manager.delete(it) }
+            for (name in (owned(entry) + linked(entry)).distinct())
+                tunnels[name]?.let { manager.delete(it) }
             synchronized(this@SubscriptionManager) { store(entries().filter { it.getString("url") != url }) }
         }
     }
 
-    private fun ownerOf(tunnel: String): String? = entries().firstOrNull { entry ->
-        val owned = entry.optJSONObject("tunnels")
-        owned != null && owned.keys().asSequence().any { owned.getString(it) == tunnel }
-    }?.getString("url")
+    fun ownerOf(tunnel: String): String? =
+        entries().firstOrNull { tunnel in owned(it) || tunnel in linked(it) }?.getString("url")
+
+    /** Takes the figures of [url] for [tunnel], a config the link itself may not contain. */
+    @Synchronized
+    fun attach(url: String, tunnel: String) {
+        if (ownerOf(tunnel) != null) return
+        modify(url) { it.put("linked", JSONArray(linked(it) + tunnel)) }
+        choose(tunnel)
+    }
+
+    /** The user deleted this config: a link with no config left goes with it. */
+    @Synchronized
+    fun forget(tunnel: String) {
+        val list = entries()
+        val kept = list.filter { entry ->
+            if (tunnel !in owned(entry) && tunnel !in linked(entry)) return@filter true
+            entry.optJSONObject("tunnels")?.let { map ->
+                for (key in map.keys().asSequence().toList())
+                    if (map.getString(key) == tunnel) map.remove(key)
+            }
+            entry.put("linked", JSONArray(linked(entry) - tunnel))
+            owned(entry).isNotEmpty() || linked(entry).isNotEmpty()
+        }
+        store(kept)
+        if (chosen() == tunnel) prefs.edit().remove("chosen").apply()
+    }
+
+    @Synchronized
+    fun renamed(old: String, new: String) {
+        val list = entries()
+        for (entry in list) {
+            entry.optJSONObject("tunnels")?.let { map ->
+                for (key in map.keys().asSequence().toList())
+                    if (map.getString(key) == old) map.put(key, new)
+            }
+            entry.put("linked", JSONArray(linked(entry).map { if (it == old) new else it }))
+        }
+        store(list)
+        if (chosen() == old) prefs.edit().putString("chosen", new).apply()
+    }
+
+    /** Drops a link that was just typed in and turned out not to work. */
+    @Synchronized
+    fun dropIfNeverRead(url: String) {
+        store(entries().filterNot { it.getString("url") == url && !it.has("updated") && owned(it).isEmpty() })
+    }
+
+    private var linkRequest: String? = null
+
+    /** Asks the screen to offer a link for [tunnel], just imported from a file. */
+    fun requestLink(tunnel: String) {
+        if (ownerOf(tunnel) != null) return
+        linkRequest = tunnel
+        choose(tunnel)
+    }
+
+    fun takeLinkRequest(): String? = linkRequest.also { linkRequest = null }
 
     // Tunnel traffic seen on this phone, so the figures move between two panel reports.
     private val pending = HashMap<String, Long>()
@@ -255,7 +318,9 @@ object SubscriptionManager {
                 }
             }
             val found = SubscriptionParser.parse(body.toString("UTF-8"))
-            require(found.isNotEmpty()) { Application.get().getString(R.string.subscription_empty) }
+            val figuresOnly = connection.getHeaderField("Subscription-Userinfo") != null &&
+                entries().any { it.getString("url") == url && owned(it).isEmpty() && linked(it).isNotEmpty() }
+            require(found.isNotEmpty() || figuresOnly) { Application.get().getString(R.string.subscription_empty) }
             found
         }
     }
@@ -268,10 +333,7 @@ object SubscriptionManager {
         val all = entries()
         val owned = all.firstOrNull { it.getString("url") == url }?.optJSONObject("tunnels") ?: JSONObject()
         // Tunnels of the other links are never touched.
-        val others = all.filter { it.getString("url") != url }.flatMap { entry ->
-            val map = entry.optJSONObject("tunnels") ?: JSONObject()
-            map.keys().asSequence().map { map.getString(it) }.toList()
-        }.toSet()
+        val others = all.filter { it.getString("url") != url }.flatMap { owned(it) + linked(it) }.toSet()
         val result = JSONObject()
         val seen = HashMap<String, Int>()
         val claimed = HashSet<String>()

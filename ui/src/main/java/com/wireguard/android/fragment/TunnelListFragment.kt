@@ -39,6 +39,7 @@ import com.wireguard.android.updater.SnackbarUpdateShower
 import com.wireguard.android.util.ErrorMessages
 import com.wireguard.android.util.QrCodeFromFileScanner
 import com.wireguard.android.util.SubscriptionManager
+import com.wireguard.android.util.SubscriptionUi
 import com.wireguard.android.util.TunnelImporter
 import com.wireguard.android.widget.MultiselectableRelativeLayout
 import kotlinx.coroutines.SupervisorJob
@@ -109,6 +110,8 @@ class TunnelListFragment : BaseFragment() {
                     return@setOnClickListener
                 childFragmentManager.setFragmentResultListener(AddTunnelsSheet.REQUEST_KEY_NEW_TUNNEL, viewLifecycleOwner) { _, bundle ->
                     when (bundle.getString(AddTunnelsSheet.REQUEST_METHOD)) {
+                        AddTunnelsSheet.REQUEST_SUBSCRIPTION -> SubscriptionUi.showAdd(requireActivity())
+
                         AddTunnelsSheet.REQUEST_CREATE -> {
                             startActivity(Intent(requireActivity(), TunnelCreatorActivity::class.java))
                         }
@@ -197,8 +200,7 @@ class TunnelListFragment : BaseFragment() {
                 }
                 binding.tunnelEdit.setOnClickListener {
                     if (actionMode == null) {
-                        selectedTunnel = item
-                        (activity as? MainActivity)?.openEditor()
+                        (activity as? MainActivity)?.editTunnel(item)
                     }
                 }
                 binding.root.setOnLongClickListener {
@@ -247,7 +249,13 @@ class TunnelListFragment : BaseFragment() {
                             val tunnels = Application.getTunnelManager().getTunnels()
                             val tunnelsToDelete = ArrayList<ObservableTunnel>()
                             for (position in copyCheckedItems) tunnelsToDelete.add(tunnels[position])
-                            val futures = tunnelsToDelete.map { async(SupervisorJob()) { it.deleteAsync() } }
+                            val futures = tunnelsToDelete.map {
+                                async(SupervisorJob()) {
+                                    val name = it.name
+                                    it.deleteAsync()
+                                    SubscriptionManager.forget(name)
+                                }
+                            }
                             onTunnelDeletionFinished(futures.awaitAll().size, null)
                         } catch (e: Throwable) {
                             onTunnelDeletionFinished(0, e)

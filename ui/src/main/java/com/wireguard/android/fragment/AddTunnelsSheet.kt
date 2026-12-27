@@ -56,6 +56,10 @@ class AddTunnelsSheet : BottomSheetDialogFragment() {
                     peekHeight = 0
                     addBottomSheetCallback(bottomSheetCallback)
                 }
+                dialog.findViewById<View>(R.id.add_subscription)?.setOnClickListener {
+                    dismiss()
+                    setFragmentResult(REQUEST_KEY_NEW_TUNNEL, Bundle().apply { putString(REQUEST_METHOD, REQUEST_SUBSCRIPTION) })
+                }
                 dialog.findViewById<View>(R.id.create_empty)?.setOnClickListener {
                     dismiss()
                     onRequestCreateConfig()
@@ -99,5 +103,6 @@ class AddTunnelsSheet : BottomSheetDialogFragment() {
         const val REQUEST_CREATE = "request_create"
         const val REQUEST_IMPORT = "request_import"
         const val REQUEST_SCAN = "request_scan"
+        const val REQUEST_SUBSCRIPTION = "request_subscription"
     }
 }

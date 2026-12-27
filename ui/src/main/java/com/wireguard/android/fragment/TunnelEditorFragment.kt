@@ -25,6 +25,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.snackbar.Snackbar
 import com.wireguard.android.Application
 import com.wireguard.android.R
+import com.wireguard.android.activity.MainActivity
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.android.databinding.TunnelEditorFragmentBinding
 import com.wireguard.android.model.ObservableTunnel
@@ -105,7 +106,14 @@ class TunnelEditorFragment : BaseFragment(), MenuProvider {
                 InputMethodManager.HIDE_NOT_ALWAYS
             )
         }
-        parentFragmentManager.popBackStackImmediate()
+        val manager = parentFragmentManager
+        manager.popBackStackImmediate()
+
+        // Opened straight from the list: stay there, with nothing selected.
+        if (activity is MainActivity && manager.backStackEntryCount == 0) {
+            selectedTunnel = null
+            return
+        }
 
         // If we just made a new one, save it to select the details page.
         if (selectedTunnel != tunnel)

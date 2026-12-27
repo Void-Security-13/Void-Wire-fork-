@@ -146,7 +146,9 @@ class TvMainActivity : AppCompatActivity() {
                     lifecycleScope.launch {
                         if (isDeleting.get()) {
                             try {
+                                val name = item.name
                                 item.deleteAsync()
+                                com.wireguard.android.util.SubscriptionManager.forget(name)
                                 if (this@TvMainActivity.binding.tunnels?.isEmpty() != false)
                                     isDeleting.set(false)
                             } catch (e: Throwable) {

@@ -119,6 +119,20 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
             .show()
     }
 
+    private var editDirectly = false
+
+    /** The pencil: straight to the editor, and Back returns to the list. */
+    fun editTunnel(tunnel: ObservableTunnel) {
+        if (isTwoPaneLayout) {
+            selectedTunnel = tunnel
+            openEditor()
+            return
+        }
+        editDirectly = true
+        selectedTunnel = tunnel
+        editDirectly = false
+    }
+
     /** Opens the editor for the selected tunnel. */
     fun openEditor() {
         supportFragmentManager.commit {
@@ -147,6 +161,12 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
             }
             // This menu item is handled by the editor fragment.
             R.id.menu_action_save -> false
+            R.id.menu_update -> {
+                if (SubscriptionManager.list().isEmpty()) SubscriptionUi.showAdd(this)
+                else SubscriptionUi.update(this, manual = true)
+                true
+            }
+
             R.id.menu_subscription -> {
                 SubscriptionUi.showDialog(this)
                 true
@@ -198,6 +218,8 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
             // Pop the editor off the back stack to reveal the detail fragment. Use the immediate
             // method to avoid the editor picking up the new tunnel while it is still visible.
             fragmentManager.popBackStackImmediate()
+        } else if (backStackEntries == 0 && editDirectly) {
+            openEditor()
         } else if (backStackEntries == 0) {
             // Create and show a new detail fragment.
             fragmentManager.commit {

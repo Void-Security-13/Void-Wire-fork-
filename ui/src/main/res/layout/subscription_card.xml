@@ -52,6 +52,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
+                android:maxWidth="190dp"
+                android:gravity="center"
+                android:padding="4dp"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="13sp"
                 android:textStyle="bold" />
@@ -114,10 +117,4 @@
         </LinearLayout>
     </LinearLayout>
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/sub_update"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        app:shapeAppearanceOverlay="@style/VoidCutButton" />
 </com.wireguard.android.widget.CutCardLayout>

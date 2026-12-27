@@ -35,5 +35,12 @@
         <item name="colorSurfaceContainer">#121013</item>
         <item name="colorSurfaceContainerHigh">#1A1416</item>
         <item name="colorSurfaceContainerHighest">#22191B</item>
+        <item name="actionBarStyle">@style/VoidActionBar</item>
+        <item name="android:statusBarColor">#2A1013</item>
+    </style>
+
+    <style name="VoidActionBar" parent="Widget.Material3.ActionBar.Solid">
+        <item name="background">@drawable/action_bar_background</item>
+        <item name="elevation">10dp</item>
     </style>
 </resources>

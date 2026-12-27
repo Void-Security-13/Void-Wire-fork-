@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 import java.util.Locale
 
-/** Remaining traffic and days, with the update button. */
+/** Remaining traffic and days of the chosen config. */
 class SubscriptionCard(context: Context, attrs: AttributeSet?) : FrameLayout(context, attrs) {
     private var job: Job? = null
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -34,10 +34,11 @@ class SubscriptionCard(context: Context, attrs: AttributeSet?) : FrameLayout(con
 
     init {
         LayoutInflater.from(context).inflate(R.layout.subscription_card, this, true)
-        findViewById<View>(R.id.sub_update).setOnClickListener {
-            if (SubscriptionManager.current() == null) SubscriptionUi.showDialog(context)
-            else if (SubscriptionManager.chosenWithoutSubscription()) SubscriptionUi.showAdd(context)
-            else SubscriptionUi.update(context, manual = true)
+        // Tapping the line under the ring adds a link when there are no figures to show.
+        findViewById<View>(R.id.sub_used).setOnClickListener {
+            val chosen = SubscriptionManager.chosen()
+            if (SubscriptionManager.chosenWithoutSubscription()) SubscriptionUi.showAdd(context, chosen)
+            else if (SubscriptionManager.current() == null) SubscriptionUi.showAdd(context, chosen)
         }
         // With several links, tapping the name moves to the next one.
         findViewById<View>(R.id.sub_name).setOnClickListener {
@@ -90,13 +91,14 @@ class SubscriptionCard(context: Context, attrs: AttributeSet?) : FrameLayout(con
         val data = findViewById<TextView>(R.id.sub_data)
         val days = findViewById<TextView>(R.id.sub_days)
         val bar = findViewById<UsageRingView>(R.id.sub_ring)
-        findViewById<TextView>(R.id.sub_update).setText(
-            if (current == null || SubscriptionManager.chosenWithoutSubscription()) R.string.subscription_add
-            else R.string.subscription_refresh
-        )
+        if (isAttachedToWindow) SubscriptionManager.takeLinkRequest()?.let { SubscriptionUi.showAdd(context, it) }
         val consumed = findViewById<TextView>(R.id.sub_used)
         if (current == null || usage == null) {
-            consumed.text = if (orphan) context.getString(R.string.subscription_none_for_config) else ""
+            consumed.text = context.getString(
+                if (current == null) R.string.subscription_tap_to_add
+                else if (orphan) R.string.subscription_none_for_config
+                else R.string.subscription_no_figures
+            )
             data.text = "—"
             days.text = "—"
             bar.setFraction(0f)

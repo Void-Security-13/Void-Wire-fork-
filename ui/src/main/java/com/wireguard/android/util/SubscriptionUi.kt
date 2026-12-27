@@ -47,7 +47,8 @@ object SubscriptionUi {
             .show()
     }
 
-    fun showAdd(context: Context) {
+    /** With [tunnel], the link is added to show the figures of that config. */
+    fun showAdd(context: Context, tunnel: String? = null) {
         val input = EditText(context).apply {
             hint = "https://"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
@@ -58,11 +59,14 @@ object SubscriptionUi {
             addView(input)
         }
         MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.subscription_add)
+            .setTitle(if (tunnel == null) context.getString(R.string.subscription_add)
+                else context.getString(R.string.subscription_add_for, tunnel))
             .setView(container)
             .setPositiveButton(R.string.subscription_update) { _, _ ->
                 try {
-                    update(context, manual = true, only = SubscriptionManager.add(input.text.toString()))
+                    val url = SubscriptionManager.add(input.text.toString())
+                    if (tunnel != null) SubscriptionManager.attach(url, tunnel)
+                    update(context, manual = true, only = url)
                 } catch (e: IllegalArgumentException) {
                     Toast.makeText(context, e.message, Toast.LENGTH_LONG).show()
                 }
@@ -81,6 +85,7 @@ object SubscriptionUi {
                 context.getString(R.string.subscription_updated, count)
             } catch (e: Throwable) {
                 Log.e("VoidWire/Subscription", "Update failed: ${e.javaClass.simpleName}")
+                if (only != null) SubscriptionManager.dropIfNeverRead(only)
                 context.getString(R.string.subscription_failed, e.message ?: e.javaClass.simpleName)
             }
             if (manual)
