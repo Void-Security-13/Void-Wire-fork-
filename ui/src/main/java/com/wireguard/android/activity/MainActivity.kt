@@ -19,6 +19,7 @@ import com.wireguard.android.R
 import com.wireguard.android.fragment.TunnelDetailFragment
 import com.wireguard.android.fragment.TunnelEditorFragment
 import com.wireguard.android.model.ObservableTunnel
+import com.wireguard.android.util.AppUpdate
 import com.wireguard.android.util.SubscriptionManager
 import com.wireguard.android.util.SubscriptionUi
 
@@ -95,6 +96,11 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
                 true
             }
 
+            R.id.menu_app_update -> {
+                AppUpdate.check(this, manual = true)
+                true
+            }
+
             R.id.menu_settings -> {
                 startActivity(Intent(this, SettingsActivity::class.java))
                 true
@@ -108,6 +114,7 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
         super.onStart()
         if (SubscriptionManager.isDue())
             SubscriptionUi.update(this, manual = false)
+        AppUpdate.check(this, manual = false)
     }
 
     override fun onSelectedTunnelChanged(

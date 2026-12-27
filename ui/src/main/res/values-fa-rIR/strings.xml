@@ -271,4 +271,10 @@
     <string name="subscription_expired">تمام شده</string>
     <string name="language_switch" translatable="false">English</string>
     <string name="team_footer">ساخته شده توسط تیم\n<font color="#FF1414">\u200E@VoidSecurity13</font></string>
+    <string name="app_update_check">بررسی آپدیت برنامه</string>
+    <string name="app_update_title">نسخه‌ی جدید</string>
+    <string name="app_update_message">نسخه‌ی جدید Void Wire آماده است. دانلودش کن و روی همین نصب کن.</string>
+    <string name="app_update_download">دانلود</string>
+    <string name="app_update_none">آخرین نسخه را داری</string>
+    <string name="app_update_failed">بررسی آپدیت ناموفق بود</string>
 </resources>

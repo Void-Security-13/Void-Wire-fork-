@@ -18,8 +18,8 @@ android {
     defaultConfig {
         applicationId = "com.voidwire.app"
         minSdk = 24
-        versionCode = providers.gradleProperty("wireguardVersionCode").get().toInt()
-        versionName = providers.gradleProperty("wireguardVersionName").get()
+        versionCode = System.getenv("VOID_BUILD")?.let { 1000 + it.toInt() } ?: 1000
+        versionName = "1.0.${System.getenv("VOID_BUILD") ?: "0"}"
         buildConfigField("int", "MIN_SDK_VERSION", minSdk.toString())
     }
     compileOptions {
@@ -27,8 +27,21 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
         isCoreLibraryDesugaringEnabled = true
     }
+    // The release key lives only in GitHub secrets; without it the release APK is left unsigned.
+    val keystore: String? = System.getenv("VOID_KEYSTORE")
+    if (keystore != null) {
+        signingConfigs {
+            create("void") {
+                storeFile = file(keystore)
+                storePassword = System.getenv("VOID_KEYSTORE_PASSWORD")
+                keyAlias = "voidwire"
+                keyPassword = System.getenv("VOID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (keystore != null) signingConfig = signingConfigs.getByName("void")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles("proguard-android-optimize.txt")

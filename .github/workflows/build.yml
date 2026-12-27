@@ -3,10 +3,14 @@ on:
   push:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      VOID_BUILD: ${{ github.run_number }}
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      VOID_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -15,15 +19,21 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      # Keep one test signing key between runs, so a new APK installs over the old one.
-      - uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/android-home
-          key: test-signing-key-v1
-      - run: mkdir -p "$ANDROID_USER_HOME" && ./gradlew :ui:assembleDebug
+      - name: Load the signing key
+        if: env.KEYSTORE_BASE64 != ''
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/voidwire.jks"
+          echo "VOID_KEYSTORE=$RUNNER_TEMP/voidwire.jks" >> "$GITHUB_ENV"
+      - run: ./gradlew :ui:assembleDebug :ui:assembleRelease
+      - name: Publish the signed release
+        if: env.KEYSTORE_BASE64 != '' && github.ref == 'refs/heads/void-wire'
         env:
-          ANDROID_USER_HOME: ${{ runner.temp }}/android-home
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp ui/build/outputs/apk/release/ui-release.apk VoidWire.apk
+          gh release create "build-$((1000 + VOID_BUILD))" VoidWire.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Void Wire 1.0.$VOID_BUILD" --notes "Void Wire 1.0.$VOID_BUILD" --latest
       - uses: actions/upload-artifact@v4
+        if: env.KEYSTORE_BASE64 == ''
         with:
-          name: VoidWire-apk
+          name: VoidWire-test-apk
           path: ui/build/outputs/apk/debug/*.apk
