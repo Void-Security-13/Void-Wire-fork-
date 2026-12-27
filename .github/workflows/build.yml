@@ -24,6 +24,11 @@ jobs:
         run: |
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/voidwire.jks"
           echo "VOID_KEYSTORE=$RUNNER_TEMP/voidwire.jks" >> "$GITHUB_ENV"
+          # Fail fast, before the long build, and say which secret is wrong.
+          size=$(wc -c < "$RUNNER_TEMP/voidwire.jks")
+          echo "keystore bytes: $size"
+          echo "keystore sha: $(sha256sum "$RUNNER_TEMP/voidwire.jks" | cut -c1-16)"
+          keytool -list -keystore "$RUNNER_TEMP/voidwire.jks" -storepass:env VOID_KEYSTORE_PASSWORD > /dev/null || { echo "::error::Signing secrets do not match (keystore bytes: $size)"; exit 1; }
       - run: ./gradlew :ui:assembleDebug :ui:assembleRelease
       - name: Publish the signed release
         if: env.KEYSTORE_BASE64 != '' && github.ref == 'refs/heads/void-wire'
