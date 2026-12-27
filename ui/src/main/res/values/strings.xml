@@ -297,4 +297,5 @@
     <string name="app_update_downloading">Downloading update</string>
     <string name="import_file_title">Import this config?</string>
     <string name="import_file_confirm">Import</string>
+    <string name="subscription_none_for_config">This config is not from a subscription link</string>
 </resources>

@@ -78,7 +78,8 @@ class SubscriptionCard(context: Context, attrs: AttributeSet?) : FrameLayout(con
 
     private fun refresh() {
         val current = SubscriptionManager.current()
-        val usage = current?.usage
+        val orphan = SubscriptionManager.chosenWithoutSubscription()
+        val usage = if (orphan) null else current?.usage
         val all = SubscriptionManager.list()
         findViewById<TextView>(R.id.sub_name).apply {
             visibility = if (all.size > 1) View.VISIBLE else View.GONE
@@ -93,14 +94,16 @@ class SubscriptionCard(context: Context, attrs: AttributeSet?) : FrameLayout(con
         )
         val consumed = findViewById<TextView>(R.id.sub_used)
         if (usage == null) {
-            consumed.text = ""
+            consumed.text = if (orphan) context.getString(R.string.subscription_none_for_config) else ""
             data.text = "—"
             days.text = "—"
             bar.setFraction(0f)
             return
         }
         val used = SubscriptionManager.usedNow(current)
-        consumed.text = context.getString(R.string.subscription_used, formatBytes(used))
+        var usedText = context.getString(R.string.subscription_used, formatBytes(used))
+        if (usage.total > 0) usedText += " (${(used * 100 / usage.total).coerceAtMost(100)}%)"
+        consumed.text = usedText
         if (usage.total <= 0) {
             data.setText(R.string.subscription_unlimited)
             bar.setFraction(1f)

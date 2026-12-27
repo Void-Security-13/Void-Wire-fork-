@@ -83,12 +83,20 @@ object SubscriptionManager {
     }
 
     fun select(url: String) {
-        prefs.edit().putString("selected", url).apply()
+        prefs.edit().putString("selected", url).remove("chosen").remove("orphan").apply()
     }
 
-    /** Brings the subscription that owns [tunnel] on screen; other tunnels change nothing. */
-    fun selectByTunnel(tunnel: String) {
-        ownerOf(tunnel)?.let { select(it) }
+    /** The config the user last tapped or connected, highlighted in the list. */
+    fun chosen(): String? = prefs.getString("chosen", null)
+
+    /** True when that config came from no link, so there are no figures to show for it. */
+    fun chosenWithoutSubscription() = prefs.getBoolean("orphan", false) && list().isNotEmpty()
+
+    /** Puts the figures of the link that owns [tunnel] on screen. */
+    fun choose(tunnel: String) {
+        val owner = ownerOf(tunnel)
+        if (owner != null) select(owner)
+        prefs.edit().putString("chosen", tunnel).putBoolean("orphan", owner == null).apply()
     }
 
     fun selectNext() {
@@ -136,7 +144,7 @@ object SubscriptionManager {
         if (name == activeTunnel) return
         activeTunnel = name
         activeUrl = name?.let { ownerOf(it) }
-        activeUrl?.let { select(it) }
+        name?.let { choose(it) }
     }
 
     fun addTraffic(bytes: Long) {

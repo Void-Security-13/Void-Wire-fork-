@@ -96,8 +96,8 @@ class UsageRingView(context: Context, attrs: AttributeSet?) : View(context, attr
     private val oval = RectF()
     private val matrix = Matrix()
     private val track = stroke(9f, 0xFF2A0A0A.toInt())
-    private val glow = stroke(17f, 0x33FF1414)
-    private val arc = stroke(9f, RED)
+    private val glow = stroke(17f, 0x33FF1414).apply { strokeCap = Paint.Cap.BUTT }
+    private val arc = stroke(9f, RED).apply { strokeCap = Paint.Cap.BUTT }
     private val halo = stroke(2.5f, RED)
     private var angle = 0f
     private var shown = 0f
@@ -139,8 +139,11 @@ class UsageRingView(context: Context, attrs: AttributeSet?) : View(context, attr
         val inner = radius - 14 * density
         oval.set(cx - inner, cy - inner, cx + inner, cy + inner)
         canvas.drawCircle(cx, cy, inner, track)
-        canvas.drawArc(oval, -90f, 360f * shown, false, glow)
-        canvas.drawArc(oval, -90f, 360f * shown, false, arc)
+        // Round ends would close a small gap and make a partly used plan look full, so the
+        // ends are flat and any use at all leaves a gap that can be seen.
+        val sweep = if (shown >= 1f) 360f else min(360f * shown, 352f)
+        canvas.drawArc(oval, -90f, sweep, false, glow)
+        canvas.drawArc(oval, -90f, sweep, false, arc)
     }
 
     override fun onAttachedToWindow() {

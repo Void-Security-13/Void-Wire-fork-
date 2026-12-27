@@ -5,6 +5,7 @@
 package com.wireguard.android.fragment
 
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.res.Resources
 import android.os.Bundle
 import android.util.Log
@@ -28,6 +29,7 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import com.wireguard.android.Application
 import com.wireguard.android.R
+import com.wireguard.android.activity.MainActivity
 import com.wireguard.android.activity.TunnelCreatorActivity
 import com.wireguard.android.databinding.ObservableKeyedRecyclerViewAdapter.RowConfigurationHandler
 import com.wireguard.android.databinding.TunnelListFragmentBinding
@@ -146,13 +148,22 @@ class TunnelListFragment : BaseFragment() {
         outState.putIntegerArrayList(CHECKED_ITEMS, actionModeListener.getCheckedItems())
     }
 
-    override fun onSelectedTunnelChanged(oldTunnel: ObservableTunnel?, newTunnel: ObservableTunnel?) {
-        binding ?: return
-        lifecycleScope.launch {
-            val tunnels = Application.getTunnelManager().getTunnels()
-            if (newTunnel != null) viewForTunnel(newTunnel, tunnels)?.setSingleSelected(true)
-            if (oldTunnel != null) viewForTunnel(oldTunnel, tunnels)?.setSingleSelected(false)
-        }
+    override fun onSelectedTunnelChanged(oldTunnel: ObservableTunnel?, newTunnel: ObservableTunnel?) {}
+
+    // Keeps the highlight on the chosen config. Preferences hold listeners weakly, hence the field.
+    private val chosenListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "chosen") binding?.tunnelList?.post { binding?.tunnelList?.adapter?.notifyDataSetChanged() }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        SubscriptionManager.observe(chosenListener, true)
+        binding?.tunnelList?.adapter?.notifyDataSetChanged()
+    }
+
+    override fun onStop() {
+        SubscriptionManager.observe(chosenListener, false)
+        super.onStop()
     }
 
     private fun onTunnelDeletionFinished(count: Int, throwable: Throwable?) {
@@ -178,10 +189,16 @@ class TunnelListFragment : BaseFragment() {
                 binding.fragment = this@TunnelListFragment
                 binding.root.setOnClickListener {
                     if (actionMode == null) {
-                        SubscriptionManager.selectByTunnel(item.name)
-                        selectedTunnel = item
+                        // Tapping only picks the config; the pencil opens it.
+                        SubscriptionManager.choose(item.name)
                     } else {
                         actionModeListener.toggleItemChecked(position)
+                    }
+                }
+                binding.tunnelEdit.setOnClickListener {
+                    if (actionMode == null) {
+                        selectedTunnel = item
+                        (activity as? MainActivity)?.openEditor()
                     }
                 }
                 binding.root.setOnLongClickListener {
@@ -191,7 +208,7 @@ class TunnelListFragment : BaseFragment() {
                 if (actionMode != null)
                     (binding.root as MultiselectableRelativeLayout).setMultiSelected(actionModeListener.checkedItems.contains(position))
                 else
-                    (binding.root as MultiselectableRelativeLayout).setSingleSelected(selectedTunnel == item)
+                    (binding.root as MultiselectableRelativeLayout).setSingleSelected(SubscriptionManager.chosen() == item.name)
             }
         }
     }
@@ -206,9 +223,6 @@ class TunnelListFragment : BaseFragment() {
             Toast.makeText(activity ?: Application.get(), message, Toast.LENGTH_SHORT).show()
     }
 
-    private fun viewForTunnel(tunnel: ObservableTunnel, tunnels: List<*>): MultiselectableRelativeLayout? {
-        return binding?.tunnelList?.findViewHolderForAdapterPosition(tunnels.indexOf(tunnel))?.itemView as? MultiselectableRelativeLayout
-    }
 
     private inner class ActionModeListener : ActionMode.Callback {
         val checkedItems: MutableCollection<Int> = HashSet()

@@ -293,4 +293,5 @@
     <string name="app_update_downloading">در حال دانلود آپدیت</string>
     <string name="import_file_title">این کانفیگ وارد شود؟</string>
     <string name="import_file_confirm">وارد کن</string>
+    <string name="subscription_none_for_config">این کانفیگ از لینک اشتراک نیست</string>
 </resources>

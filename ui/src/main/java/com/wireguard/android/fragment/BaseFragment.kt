@@ -66,7 +66,7 @@ abstract class BaseFragment : Fragment(), OnSelectedTunnelChangedListener {
             else -> return
         } ?: return
         val activity = activity ?: return
-        SubscriptionManager.selectByTunnel(tunnel.name)
+        SubscriptionManager.choose(tunnel.name)
         activity.lifecycleScope.launch {
             if (Application.getBackend() is GoBackend) {
                 try {

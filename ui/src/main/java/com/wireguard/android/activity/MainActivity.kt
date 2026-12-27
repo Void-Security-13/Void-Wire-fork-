@@ -119,6 +119,15 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
             .show()
     }
 
+    /** Opens the editor for the selected tunnel. */
+    fun openEditor() {
+        supportFragmentManager.commit {
+            replace(if (isTwoPaneLayout) R.id.detail_container else R.id.list_detail_container, TunnelEditorFragment())
+            setTransition(FragmentTransaction.TRANSIT_FRAGMENT_FADE)
+            addToBackStack(null)
+        }
+    }
+
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.main_activity, menu)
         return true
@@ -133,11 +142,7 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
             }
 
             R.id.menu_action_edit -> {
-                supportFragmentManager.commit {
-                    replace(if (isTwoPaneLayout) R.id.detail_container else R.id.list_detail_container, TunnelEditorFragment())
-                    setTransition(FragmentTransaction.TRANSIT_FRAGMENT_FADE)
-                    addToBackStack(null)
-                }
+                openEditor()
                 true
             }
             // This menu item is handled by the editor fragment.
