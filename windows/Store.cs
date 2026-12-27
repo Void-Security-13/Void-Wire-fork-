@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
@@ -15,6 +16,17 @@ namespace VoidWire
     {
         public string Name { get; set; }
         public string Config { get; set; }
+    }
+
+    /// <summary>One row of the tunnel list.</summary>
+    public class TunnelInfo
+    {
+        public string Name { get; set; }
+        public string Config { get; set; }
+        /// <summary>Link whose figures it shows, or null.</summary>
+        public string Url { get; set; }
+        /// <summary>Made by that link, so an update of the link may replace it.</summary>
+        public bool FromLink { get; set; }
     }
 
     public class Subscription
@@ -29,8 +41,54 @@ namespace VoidWire
 
     public class Settings
     {
+        public List<TunnelInfo> Tunnels { get; set; } = new List<TunnelInfo>();
         public List<Subscription> Subscriptions { get; set; } = new List<Subscription>();
-        public string Language { get; set; } = "fa";
+        public string Language { get; set; } = "en";
+
+        public Subscription Link(string url) => Subscriptions.FirstOrDefault(s => s.Url == url);
+
+        public string FreeName(string wanted)
+        {
+            var name = Regex.Replace(wanted ?? "", "[^a-zA-Z0-9_=+.-]+", "-").Trim('-', '.');
+            if (name.Length > 15) name = name.Substring(0, 15).Trim('-', '.');
+            if (name.Length == 0) name = "VoidWire";
+            var result = name;
+            for (var i = 2; Tunnels.Any(t => string.Equals(t.Name, result, StringComparison.OrdinalIgnoreCase)); i++)
+                result = name.Substring(0, Math.Min(name.Length, 15 - ("-" + i).Length)) + "-" + i;
+            return result;
+        }
+
+        public static string PrivateKey(string config) =>
+            Regex.Match(config, @"(?im)^\s*PrivateKey\s*=\s*(\S+)").Groups[1].Value;
+
+        /// <summary>Makes the list match what the link now holds. Configs added by hand stay.</summary>
+        public void Apply(Subscription link)
+        {
+            var old = Tunnels.Where(t => t.Url == link.Url && t.FromLink).ToList();
+            foreach (var entry in link.Entries)
+            {
+                var key = PrivateKey(entry.Config);
+                var same = old.FirstOrDefault(t => PrivateKey(t.Config) == key)
+                    ?? Tunnels.FirstOrDefault(t => !t.FromLink && PrivateKey(t.Config) == key);
+                if (same == null)
+                    Tunnels.Add(new TunnelInfo { Name = FreeName(entry.Name), Config = entry.Config, Url = link.Url, FromLink = true });
+                else
+                {
+                    old.Remove(same);
+                    same.Url = link.Url;
+                    if (same.FromLink) same.Config = entry.Config;
+                }
+            }
+            if (link.Entries.Count > 0)
+                foreach (var gone in old) Tunnels.Remove(gone);
+        }
+
+        /// <summary>A link with no config left goes with the deleted one.</summary>
+        public void Delete(TunnelInfo tunnel)
+        {
+            Tunnels.Remove(tunnel);
+            Subscriptions.RemoveAll(s => Tunnels.All(t => t.Url != s.Url));
+        }
     }
 
     /// <summary>Saved links and their configs. The folder holds private keys.</summary>
@@ -80,7 +138,7 @@ namespace VoidWire
                     ReadUsage(subscription, header.First());
                 if (usageOnly) return;
                 var entries = Parse(await response.Content.ReadAsStringAsync());
-                if (entries.Count == 0) throw new InvalidDataException("No WireGuard config in this link");
+                if (entries.Count == 0 && !subscription.HasUsage) throw new InvalidDataException("No WireGuard config in this link");
                 subscription.Entries = entries;
             }
         }

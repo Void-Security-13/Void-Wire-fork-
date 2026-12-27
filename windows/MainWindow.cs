@@ -2,15 +2,20 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.ServiceProcess;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
 using System.Windows.Threading;
+using Forms = System.Windows.Forms;
+using Path = System.IO.Path;
 
 namespace VoidWire
 {
@@ -22,13 +27,13 @@ namespace VoidWire
         protected override void OnRender(DrawingContext dc)
         {
             var center = new Point(ActualWidth / 2, ActualHeight / 2);
-            var radius = Math.Min(center.X, center.Y) - 8;
-            dc.DrawEllipse(null, new Pen(MainWindow.Brush("#2A0A0A"), 10), center, radius, radius);
-            var pen = new Pen(MainWindow.Brush("#FF1414"), 10);
+            var radius = Math.Min(center.X, center.Y) - 5;
+            dc.DrawEllipse(null, new Pen(MainWindow.Brush("#2A0A0A"), 7), center, radius, radius);
+            var pen = new Pen(MainWindow.Brush("#FF1414"), 7);
             if (Fraction >= 1) { dc.DrawEllipse(null, pen, center, radius, radius); return; }
             if (Fraction <= 0) return;
             // Any use at all leaves a gap that can be seen.
-            var angle = Math.Min(Fraction * 360, 352) * Math.PI / 180;
+            var angle = Math.Min(Fraction * 360, 350) * Math.PI / 180;
             var geometry = new StreamGeometry();
             using (var g = geometry.Open())
             {
@@ -42,285 +47,472 @@ namespace VoidWire
 
     public class MainWindow : Window
     {
-        private const string TunnelName = "VoidWire";
-        private const string ServiceName = "WireGuardTunnel$" + TunnelName;
         private const string Telegram = "https://t.me/VoidSecurity13";
-        private static string ConfigPath => Path.Combine(Store.Folder, TunnelName + ".conf");
-
-        private Settings settings;
-        private Subscription current;
-        private Entry chosen;
-        private bool busy;
-        private ulong lastRx, lastTx;
-        private DateTime lastSample, lastFetch;
-        private readonly UsageRing ring = new UsageRing { Width = 190, Height = 190 };
-        private readonly TextBlock used = Text(13), left = Text(26), days = Text(26), status = Text(14), speed = Text(13);
-        private readonly StackPanel list = new StackPanel();
-        private readonly Button connect = new Button();
+        private readonly Settings settings;
+        private readonly ImageSource logo = new BitmapImage(new Uri("pack://application:,,,/dragon.png"));
+        private readonly Forms.NotifyIcon tray = new Forms.NotifyIcon();
+        private ListBox list;
+        private StackPanel details;
+        private TextBox log;
+        private UsageRing ring;
+        private TextBlock dataLeft, daysLeft, used;
+        private Button linkButton, activate;
+        private TextBlock state, rxTx, handshake;
+        private string active;
+        private bool busy, quitting;
+        private uint logCursor = Tunnel.Ringlogger.CursorAll;
+        private Tunnel.Ringlogger ringlog;
+        private DateTime lastFetch;
+        private long lastBytes = -1, pending;
 
         public static SolidColorBrush Brush(string color) => new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
 
-        private static TextBlock Text(double size) => new TextBlock
-        {
-            FontSize = size, Foreground = Brushes.White, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap
-        };
-
         private bool Persian => settings.Language == "fa";
         private string T(string fa, string en) => Persian ? fa : en;
+        private TunnelInfo Selected => (list?.SelectedItem as ListBoxItem)?.Tag as TunnelInfo;
+
+        private static string ConfigPath(string name) => Path.Combine(Store.Folder, name + ".conf");
+        private static string ServiceName(string name) => "WireGuardTunnel$" + name;
 
         public MainWindow()
         {
             Store.Prepare();
             settings = Store.Load();
-            current = settings.Subscriptions.FirstOrDefault();
-            chosen = current?.Entries.FirstOrDefault();
+            // The first test build kept only links: fetch their configs again.
+            if (settings.Tunnels.Count == 0) foreach (var link in settings.Subscriptions) settings.Apply(link);
             Title = "Void Wire";
-            Width = 440;
-            Height = 760;
-            MinWidth = 400;
-            MinHeight = 600;
-            Background = Brush("#080101");
-            Icon = new BitmapImage(new Uri("pack://application:,,,/dragon.png"));
+            Width = 820;
+            Height = 620;
+            MinWidth = 700;
+            MinHeight = 500;
+            Background = Brush("#0B0607");
+            Foreground = Brushes.White;
+            Icon = logo;
             FontFamily = new FontFamily("Segoe UI");
-            MakeButton(connect, "", async () => await Toggle());
-            Build();
+            Build(settings.Tunnels.FirstOrDefault()?.Name);
+
+            tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Process.GetCurrentProcess().MainModule.FileName);
+            tray.Text = "Void Wire";
+            tray.Visible = true;
+            tray.ContextMenuStrip = new Forms.ContextMenuStrip();
+            tray.ContextMenuStrip.Opening += (s, e) => { BuildTrayMenu(); e.Cancel = false; };
+            tray.DoubleClick += (s, e) => Restore();
+            BuildTrayMenu();
+
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             timer.Tick += async (s, e) => await Tick();
             timer.Start();
-            Loaded += async (s, e) => await Refresh(false);
+            Loaded += async (s, e) => await UpdateLinks(false);
+            InputBindings.Add(new KeyBinding(new Command(ImportFiles), Key.O, ModifierKeys.Control));
+            InputBindings.Add(new KeyBinding(new Command(AddEmpty), Key.N, ModifierKeys.Control));
         }
 
-        private Button MakeButton(Button button, string text, Action click, bool small = false)
+        private class Command : ICommand
         {
-            button.Content = text;
-            button.Foreground = Brushes.White;
-            button.Background = Brush(small ? "#2A0A0A" : "#C40F0F");
-            button.BorderBrush = Brush("#FF1919");
-            button.Padding = new Thickness(small ? 10 : 20, small ? 4 : 10, small ? 10 : 20, small ? 4 : 10);
-            button.Margin = new Thickness(4);
-            button.Cursor = Cursors.Hand;
+            private readonly Action action;
+            public Command(Action action) => this.action = action;
+            public event EventHandler CanExecuteChanged { add { } remove { } }
+            public bool CanExecute(object parameter) => true;
+            public void Execute(object parameter) => action();
+        }
+
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            if (!quitting)
+            {
+                e.Cancel = true;
+                Hide();
+            }
+            base.OnClosing(e);
+        }
+
+        private void Restore()
+        {
+            Show();
+            WindowState = WindowState.Normal;
+            Activate();
+        }
+
+        private void BuildTrayMenu()
+        {
+            var menu = tray.ContextMenuStrip.Items;
+            menu.Clear();
+            menu.Add(active == null ? T("وضعیت: غیرفعال", "Status: Inactive") : T("وضعیت: فعال ", "Status: Active ") + active).Enabled = false;
+            menu.Add(new Forms.ToolStripSeparator());
+            foreach (var tunnel in settings.Tunnels)
+            {
+                var item = new Forms.ToolStripMenuItem(tunnel.Name) { Checked = tunnel.Name == active };
+                item.Click += async (s, e) => await Toggle(tunnel);
+                menu.Add(item);
+            }
+            menu.Add(new Forms.ToolStripSeparator());
+            menu.Add(T("باز کردن Void Wire", "Manage tunnels…"), null, (s, e) => Restore());
+            menu.Add(T("خروج", "Exit"), null, async (s, e) => await Quit());
+        }
+
+        private async Task Quit()
+        {
+            if (active != null) await Deactivate();
+            quitting = true;
+            tray.Visible = false;
+            tray.Dispose();
+            Application.Current.Shutdown();
+        }
+
+        private static TextBlock Text(string text, double size = 13, Brush color = null) => new TextBlock
+        {
+            Text = text, FontSize = size, Foreground = color ?? Brushes.White, TextWrapping = TextWrapping.Wrap
+        };
+
+        private static Button Btn(string text, Action click, string tip = null)
+        {
+            var button = new Button { Content = text, Margin = new Thickness(0, 0, 6, 0), ToolTip = tip };
             button.Click += (s, e) => click();
             return button;
         }
 
-        private static void Detach(FrameworkElement element) => (element.Parent as Panel)?.Children.Remove(element);
-
-        private void Build()
+        private void Build(string select)
         {
-            foreach (var e in new FrameworkElement[] { ring, used, left, days, status, speed, list, connect }) Detach(e);
             FlowDirection = Persian ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-            var root = new DockPanel { Margin = new Thickness(14) };
+            var root = new DockPanel { Margin = new Thickness(8) };
 
-            var bar = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center };
-            bar.Children.Add(MakeButton(new Button(), T("افزودن اشتراک", "Add link"), AddLink, true));
-            bar.Children.Add(MakeButton(new Button(), T("حذف اشتراک", "Remove link"), RemoveLink, true));
-            bar.Children.Add(MakeButton(new Button(), T("آپدیت", "Update"), async () => await Refresh(true), true));
-            bar.Children.Add(MakeButton(new Button(), T("English", "فارسی"), () =>
+            var footer = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+            var language = Btn(Persian ? "English" : "فارسی", () =>
             {
                 settings.Language = Persian ? "en" : "fa";
                 Store.Save(settings);
-                Build();
-            }, true));
-            DockPanel.SetDock(bar, Dock.Top);
-            root.Children.Add(bar);
-
-            var footer = Text(12);
-            footer.Text = T("ساخته شده توسط تیم VoidSecurity13@", "Made by the VoidSecurity13@ team");
-            footer.Foreground = Brush("#FF5A3C");
-            footer.Cursor = Cursors.Hand;
-            footer.Margin = new Thickness(0, 10, 0, 0);
-            footer.MouseLeftButtonUp += (s, e) => Process.Start(new ProcessStartInfo(Telegram) { UseShellExecute = true });
+                Build(Selected?.Name);
+            });
+            DockPanel.SetDock(language, Dock.Right);
+            footer.Children.Add(language);
+            var team = Text(T("ساخته شده توسط تیم VoidSecurity13@", "Made by the VoidSecurity13@ team"), 12, Brush("#FF5A3C"));
+            team.Cursor = Cursors.Hand;
+            team.VerticalAlignment = VerticalAlignment.Center;
+            team.MouseLeftButtonUp += (s, e) => Process.Start(new ProcessStartInfo(Telegram) { UseShellExecute = true });
+            footer.Children.Add(team);
             DockPanel.SetDock(footer, Dock.Bottom);
             root.Children.Add(footer);
 
-            var top = new StackPanel();
-            var circle = new Grid { Margin = new Thickness(0, 8, 0, 4) };
-            circle.Children.Add(ring);
-            circle.Children.Add(new Image { Width = 170, Height = 170, Source = Icon });
-            top.Children.Add(circle);
-            top.Children.Add(used);
-            var figures = new Grid { Margin = new Thickness(0, 10, 0, 10) };
-            figures.ColumnDefinitions.Add(new ColumnDefinition());
-            figures.ColumnDefinitions.Add(new ColumnDefinition());
-            var column = 0;
-            foreach (var (value, label) in new[] { (left, T("حجم باقی‌مانده", "Data left")), (days, T("روز باقی‌مانده", "Days left")) })
+            var tabs = new TabControl();
+            var page = new Grid { Margin = new Thickness(6) };
+            page.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(250) });
+            page.ColumnDefinitions.Add(new ColumnDefinition());
+
+            var side = new DockPanel { Margin = new Thickness(0, 0, 8, 0) };
+            var bar = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+            var add = Btn(T("افزودن تانل ▾", "Add Tunnel ▾"), () => { });
+            add.Click += (s, e) => ShowAddMenu(add);
+            bar.Children.Add(add);
+            bar.Children.Add(Btn("✕", async () => await DeleteSelected(), T("حذف تانل", "Remove selected tunnel")));
+            bar.Children.Add(Btn("⇩", Export, T("خروجی همه تانل‌ها", "Export all tunnels to zip")));
+            bar.Children.Add(Btn("⟳", async () => await UpdateLinks(true), T("آپدیت اشتراک‌ها", "Update subscriptions")));
+            DockPanel.SetDock(bar, Dock.Bottom);
+            side.Children.Add(bar);
+            list = new ListBox();
+            list.SelectionChanged += (s, e) => ShowDetails();
+            list.MouseDoubleClick += async (s, e) => { if (Selected != null) await Toggle(Selected); };
+            list.KeyDown += async (s, e) => { if (e.Key == Key.Delete) await DeleteSelected(); };
+            side.Children.Add(list);
+            page.Children.Add(side);
+
+            details = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
+            var scroll = new ScrollViewer { Content = details, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            Grid.SetColumn(scroll, 1);
+            page.Children.Add(scroll);
+            tabs.Items.Add(new TabItem { Header = T("تانل‌ها", "Tunnels"), Content = page });
+
+            var logPage = new DockPanel { Margin = new Thickness(6) };
+            var save = Btn(T("ذخیره", "Save"), SaveLog);
+            save.HorizontalAlignment = HorizontalAlignment.Right;
+            save.Margin = new Thickness(0, 6, 0, 0);
+            DockPanel.SetDock(save, Dock.Bottom);
+            logPage.Children.Add(save);
+            log = new TextBox
             {
-                var panel = new StackPanel();
-                Detach(value);
-                panel.Children.Add(value);
-                var caption = Text(12);
-                caption.Text = label;
-                caption.Foreground = Brushes.Gray;
-                panel.Children.Add(caption);
-                Grid.SetColumn(panel, column++);
-                figures.Children.Add(panel);
-            }
-            top.Children.Add(figures);
-            top.Children.Add(status);
-            top.Children.Add(speed);
-            top.Children.Add(connect);
-            DockPanel.SetDock(top, Dock.Top);
-            root.Children.Add(top);
+                IsReadOnly = true, FontFamily = new FontFamily("Consolas"), FlowDirection = FlowDirection.LeftToRight,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, TextWrapping = TextWrapping.Wrap
+            };
+            logCursor = Tunnel.Ringlogger.CursorAll;
+            logPage.Children.Add(log);
+            tabs.Items.Add(new TabItem { Header = T("گزارش", "Log"), Content = logPage });
 
-            root.Children.Add(new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            root.Children.Add(tabs);
             Content = root;
-            ShowList();
-            ShowFigures();
+            ShowList(select);
         }
 
-        /// <summary>Tapping a config only picks it; its link's figures come on screen.</summary>
-        private void ShowList()
+        private void ShowList(string select)
         {
-            list.Children.Clear();
-            foreach (var subscription in settings.Subscriptions)
-                foreach (var entry in subscription.Entries)
+            list.Items.Clear();
+            foreach (var tunnel in settings.Tunnels)
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal };
+                row.Children.Add(new Ellipse
                 {
-                    var picked = chosen != null && entry.Config == chosen.Config;
-                    var row = new Border
-                    {
-                        Child = new TextBlock { Text = entry.Name, Foreground = Brushes.White, FontSize = 14, FlowDirection = FlowDirection.LeftToRight },
-                        Padding = new Thickness(14, 10, 14, 10),
-                        Margin = new Thickness(0, 3, 0, 3),
-                        CornerRadius = new CornerRadius(10),
-                        BorderThickness = new Thickness(picked ? 2 : 1),
-                        BorderBrush = Brush(picked ? "#FF1414" : "#40FF1919"),
-                        Background = Brush(picked ? "#40FF1414" : "#1AFF1414"),
-                        Cursor = Cursors.Hand
-                    };
-                    row.MouseLeftButtonUp += async (s, e) =>
-                    {
-                        current = subscription;
-                        chosen = entry;
-                        lastFetch = DateTime.MinValue;
-                        ShowList();
-                        ShowFigures();
-                        // Already connected: move to the config that was just picked.
-                        if (IsUp() && !busy) await Connect();
-                    };
-                    list.Children.Add(row);
-                }
+                    Width = 10, Height = 10, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center,
+                    Fill = Brush(tunnel.Name == active ? "#35D07F" : "#555555")
+                });
+                row.Children.Add(Text(tunnel.Name));
+                var item = new ListBoxItem { Content = row, Tag = tunnel };
+                list.Items.Add(item);
+                if (tunnel.Name == select) list.SelectedItem = item;
+            }
+            if (list.SelectedItem == null && list.Items.Count > 0) list.SelectedIndex = 0;
+            ShowDetails();
         }
 
-        private static string Size(double bytes) => bytes >= 1 << 30
-            ? $"{bytes / (1 << 30):0.00} GB"
-            : $"{bytes / (1 << 20):0} MB";
+        private static IEnumerable<KeyValuePair<string, string>> Values(string config, string section) =>
+            (Regex.Match(config, @"(?is)\[" + section + @"\](.*?)(\[|\z)").Groups[1].Value)
+            .Split('\n').Select(l => l.Split('#')[0].Split(new[] { '=' }, 2)).Where(p => p.Length == 2)
+            .Select(p => new KeyValuePair<string, string>(p[0].Trim(), p[1].Trim()));
 
-        private void ShowFigures()
+        private static string Value(string config, string section, string key) => string.Join(", ",
+            Values(config, section).Where(p => p.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Select(p => p.Value));
+
+        private TextBlock Row(Panel panel, string label, string value)
         {
-            if (current == null || !current.HasUsage)
+            var grid = new Grid { Margin = new Thickness(0, 2, 0, 2) };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition());
+            grid.Children.Add(Text(label + ":", 13, Brush("#B9A9AB")));
+            var box = Text(value);
+            box.FlowDirection = FlowDirection.LeftToRight;
+            box.HorizontalAlignment = HorizontalAlignment.Left;
+            Grid.SetColumn(box, 1);
+            grid.Children.Add(box);
+            if (value != "") panel.Children.Add(grid);
+            else if (value == "") { grid.Visibility = Visibility.Collapsed; panel.Children.Add(grid); }
+            return box;
+        }
+
+        private static void Set(TextBlock box, string value)
+        {
+            box.Text = value;
+            ((Grid)box.Parent).Visibility = value == "" ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void ShowDetails()
+        {
+            if (details == null) return;
+            details.Children.Clear();
+            ring = null;
+            var tunnel = Selected;
+            if (tunnel == null)
+            {
+                var empty = Text(T("هنوز تانلی نیست. از «افزودن تانل» شروع کنید.", "No tunnels yet. Start with Add Tunnel."), 15);
+                empty.Margin = new Thickness(20);
+                details.Children.Add(empty);
+                return;
+            }
+
+            // Plan: ring, data and days.
+            var plan = new Grid();
+            plan.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            plan.ColumnDefinitions.Add(new ColumnDefinition());
+            plan.ColumnDefinitions.Add(new ColumnDefinition());
+            var circle = new Grid { Width = 96, Height = 96, Margin = new Thickness(0, 0, 8, 0) };
+            ring = new UsageRing();
+            circle.Children.Add(ring);
+            circle.Children.Add(new Image { Source = logo, Width = 90, Height = 90 });
+            plan.Children.Add(circle);
+            dataLeft = Text("—", 24);
+            daysLeft = Text("—", 24);
+            var column = 1;
+            foreach (var (value, label) in new[] { (dataLeft, T("حجم باقی‌مانده", "Data left")), (daysLeft, T("روز باقی‌مانده", "Days left")) })
+            {
+                var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                value.TextAlignment = TextAlignment.Center;
+                stack.Children.Add(value);
+                var caption = Text(label, 12, Brushes.Gray);
+                caption.TextAlignment = TextAlignment.Center;
+                stack.Children.Add(caption);
+                Grid.SetColumn(stack, column++);
+                plan.Children.Add(stack);
+            }
+            var card = new StackPanel();
+            card.Children.Add(plan);
+            used = Text("", 12);
+            used.Margin = new Thickness(0, 4, 0, 0);
+            card.Children.Add(used);
+            linkButton = Btn(T("＋ افزودن لینک اشتراک این کانفیگ", "＋ Add this config's subscription link"), () => AddLink(tunnel));
+            linkButton.HorizontalAlignment = HorizontalAlignment.Left;
+            card.Children.Add(linkButton);
+            details.Children.Add(new GroupBox { Header = T("اشتراک", "Subscription"), Content = card });
+
+            var iface = new StackPanel();
+            state = Row(iface, T("وضعیت", "Status"), "-");
+            Row(iface, T("کلید عمومی", "Public key"), Keys.Public(Settings.PrivateKey(tunnel.Config)));
+            Row(iface, T("پورت", "Listen port"), Value(tunnel.Config, "Interface", "ListenPort"));
+            Row(iface, "MTU", Value(tunnel.Config, "Interface", "MTU"));
+            Row(iface, T("آدرس‌ها", "Addresses"), Value(tunnel.Config, "Interface", "Address"));
+            Row(iface, T("سرورهای DNS", "DNS servers"), Value(tunnel.Config, "Interface", "DNS"));
+            activate = Btn("", async () => await Toggle(tunnel));
+            activate.HorizontalAlignment = HorizontalAlignment.Left;
+            activate.Margin = new Thickness(150, 4, 0, 2);
+            iface.Children.Add(activate);
+            details.Children.Add(new GroupBox { Header = T("اینترفیس: ", "Interface: ") + tunnel.Name, Content = iface });
+
+            var peer = new StackPanel();
+            Row(peer, T("کلید عمومی", "Public key"), Value(tunnel.Config, "Peer", "PublicKey"));
+            Row(peer, T("کلید اشتراکی", "Preshared key"), Value(tunnel.Config, "Peer", "PresharedKey") == "" ? "" : T("فعال", "enabled"));
+            Row(peer, "Allowed IPs", Value(tunnel.Config, "Peer", "AllowedIPs"));
+            Row(peer, "Endpoint", Value(tunnel.Config, "Peer", "Endpoint"));
+            Row(peer, "Persistent keepalive", Value(tunnel.Config, "Peer", "PersistentKeepalive"));
+            handshake = Row(peer, T("آخرین دست‌دهی", "Latest handshake"), "");
+            rxTx = Row(peer, T("ترافیک", "Transfer"), "");
+            details.Children.Add(new GroupBox { Header = "Peer", Content = peer });
+
+            var edit = Btn(T("ویرایش", "Edit"), () => Edit(tunnel));
+            edit.HorizontalAlignment = HorizontalAlignment.Right;
+            details.Children.Add(edit);
+            ShowState();
+            ShowPlan();
+        }
+
+        private void ShowState()
+        {
+            var tunnel = Selected;
+            if (tunnel == null || ring == null) return;
+            var on = tunnel.Name == active;
+            state.Text = on ? T("● فعال", "● Active") : T("○ غیرفعال", "○ Inactive");
+            state.Foreground = Brush(on ? "#35D07F" : "#999999");
+            activate.Content = on ? T("غیرفعال‌سازی", "Deactivate") : T("فعال‌سازی", "Activate");
+            activate.IsEnabled = !busy;
+            if (!on)
+            {
+                Set(handshake, "");
+                Set(rxTx, "");
+            }
+        }
+
+        private static string Size(double bytes) =>
+            bytes >= 1 << 30 ? $"{bytes / (1 << 30):0.00} GiB" :
+            bytes >= 1 << 20 ? $"{bytes / (1 << 20):0.00} MiB" : $"{bytes / 1024:0.00} KiB";
+
+        private void ShowPlan()
+        {
+            var tunnel = Selected;
+            if (tunnel == null || ring == null) return;
+            var link = settings.Link(tunnel.Url);
+            linkButton.Visibility = link == null ? Visibility.Visible : Visibility.Collapsed;
+            if (link == null || !link.HasUsage)
             {
                 ring.Fraction = 0;
-                used.Text = current == null ? T("لینک اشتراک را اضافه کنید", "Add your subscription link") : "";
-                left.Text = days.Text = "—";
+                dataLeft.Text = daysLeft.Text = "—";
+                used.Text = link == null ? T("این کانفیگ لینک اشتراک ندارد.", "This config has no subscription link.") : "";
             }
             else
             {
-                var remaining = Math.Max(0, current.Total - current.Used);
-                ring.Fraction = current.Total <= 0 ? 1 : (double)remaining / current.Total;
-                used.Text = T("مصرف‌شده: ", "Used: ") + Size(current.Used);
-                left.Text = current.Total <= 0 ? T("نامحدود", "Unlimited") : Size(remaining);
-                var seconds = current.Expire - DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                days.Text = current.Expire <= 0 ? T("نامحدود", "Unlimited")
+                var total = link.Used + (tunnel.Name == active ? pending : 0);
+                var remaining = Math.Max(0, link.Total - total);
+                ring.Fraction = link.Total <= 0 ? 1 : (double)remaining / link.Total;
+                used.Text = T("مصرف‌شده: ", "Used: ") + Size(total);
+                dataLeft.Text = link.Total <= 0 ? T("نامحدود", "Unlimited") : Size(remaining);
+                var seconds = link.Expire - DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                daysLeft.Text = link.Expire <= 0 ? T("نامحدود", "Unlimited")
                     : seconds <= 0 ? T("تمام شده", "Expired") : ((seconds + 86399) / 86400).ToString();
             }
             ring.InvalidateVisual();
         }
 
-        private static bool IsUp()
+        private string FindActive()
         {
-            try
-            {
-                using (var service = new ServiceController(ServiceName))
-                    return service.Status == ServiceControllerStatus.Running || service.Status == ServiceControllerStatus.StartPending;
-            }
-            catch (InvalidOperationException)
-            {
-                return false;
-            }
+            var running = new HashSet<string>(ServiceController.GetServices()
+                .Where(s => s.ServiceName.StartsWith("WireGuardTunnel$") &&
+                    (s.Status == ServiceControllerStatus.Running || s.Status == ServiceControllerStatus.StartPending))
+                .Select(s => s.ServiceName), StringComparer.OrdinalIgnoreCase);
+            return settings.Tunnels.FirstOrDefault(t => running.Contains(ServiceName(t.Name)))?.Name;
         }
 
-        private async Task Toggle()
+        private async Task Toggle(TunnelInfo tunnel)
         {
             if (busy) return;
-            if (IsUp()) await Run(() => Tunnel.Service.Remove(ConfigPath, true));
-            else await Connect();
-        }
-
-        private async Task Connect()
-        {
-            if (chosen == null) return;
-            var config = chosen.Config;
+            if (tunnel.Name == active) { await Deactivate(); return; }
+            var previous = active;
             await Run(() =>
             {
-                Tunnel.Service.Remove(ConfigPath, true);
-                File.WriteAllText(ConfigPath, config);
-                Tunnel.Service.Add(ConfigPath, true);
+                // One tunnel at a time, like WireGuard itself.
+                if (previous != null) Tunnel.Service.Remove(ConfigPath(previous), true);
+                File.WriteAllText(ConfigPath(tunnel.Name), tunnel.Config);
+                Tunnel.Service.Add(ConfigPath(tunnel.Name), true);
             });
+        }
+
+        private async Task Deactivate()
+        {
+            var name = active;
+            if (name == null) return;
+            await Run(() => Tunnel.Service.Remove(ConfigPath(name), true));
         }
 
         private async Task Run(Action action)
         {
             busy = true;
-            connect.IsEnabled = false;
+            ShowState();
             try { await Task.Run(action); }
             catch (Exception e) { MessageBox.Show(e.Message, "Void Wire"); }
-            finally
+            busy = false;
+            Refresh();
+        }
+
+        private void Refresh()
+        {
+            var now = FindActive();
+            if (now != active)
             {
-                busy = false;
-                connect.IsEnabled = true;
+                active = now;
+                pending = 0;
+                lastBytes = -1;
+                lastFetch = DateTime.MinValue;
+                ShowList(Selected?.Name);
+                tray.Text = active == null ? "Void Wire" : "Void Wire: " + active;
             }
+            ShowState();
         }
 
         private async Task Tick()
         {
-            var up = IsUp();
-            connect.Content = up ? T("قطع اتصال", "Disconnect") : T("اتصال", "Connect");
-            if (!up)
-            {
-                status.Text = T("قطع", "Disconnected");
-                status.Foreground = Brushes.Gray;
-                speed.Text = "";
-                lastSample = DateTime.MinValue;
-            }
-            else
+            if (busy) return;
+            Refresh();
+            if (active != null)
             {
                 try
                 {
-                    // Opened and dropped each time, so a reconnect is never read through a stale handle.
-                    var peers = Tunnel.Service.GetAdapter(ConfigPath).GetConfiguration().Peers;
+                    var peers = Tunnel.Service.GetAdapter(ConfigPath(active)).GetConfiguration().Peers;
                     ulong rx = 0, tx = 0;
-                    var handshake = DateTime.MinValue;
+                    var last = DateTime.MinValue;
                     foreach (var peer in peers)
                     {
                         rx += peer.RxBytes;
                         tx += peer.TxBytes;
-                        if (peer.LastHandshake > handshake) handshake = peer.LastHandshake;
+                        if (peer.LastHandshake > last) last = peer.LastHandshake;
                     }
-                    var alive = handshake != DateTime.MinValue && DateTime.UtcNow - handshake < TimeSpan.FromMinutes(3);
-                    status.Text = alive ? T("متصل", "Connected") : T("در انتظار سرور…", "Waiting for the server…");
-                    status.Foreground = Brush(alive ? "#35D07F" : "#FFB020");
-                    var span = (DateTime.UtcNow - lastSample).TotalSeconds;
-                    if (lastSample != DateTime.MinValue && rx >= lastRx && tx >= lastTx && span > 0)
-                        speed.Text = $"↓ {(rx - lastRx) / span / 1024:0} KB/s    ↑ {(tx - lastTx) / span / 1024:0} KB/s";
-                    lastRx = rx;
-                    lastTx = tx;
-                    lastSample = DateTime.UtcNow;
+                    var bytes = (long)(rx + tx);
+                    if (lastBytes >= 0 && bytes >= lastBytes) pending += bytes - lastBytes;
+                    lastBytes = bytes;
+                    if (Selected?.Name == active && ring != null)
+                    {
+                        Set(handshake, last == DateTime.MinValue ? "" :
+                            $"{Math.Max(0, (int)(DateTime.UtcNow - last.ToUniversalTime()).TotalSeconds)} {T("ثانیه پیش", "seconds ago")}");
+                        Set(rxTx, $"{Size(rx)} received, {Size(tx)} sent");
+                    }
                 }
                 catch (Exception)
                 {
-                    status.Text = T("در حال اتصال…", "Connecting…");
-                    status.Foreground = Brush("#FFB020");
+                    // The adapter is still coming up.
                 }
             }
-            if (current != null && DateTime.UtcNow - lastFetch > TimeSpan.FromSeconds(15))
+            ShowPlan();
+            ShowLog();
+            var link = settings.Link(Selected?.Url);
+            if (link != null && DateTime.UtcNow - lastFetch > TimeSpan.FromSeconds(15))
             {
                 lastFetch = DateTime.UtcNow;
-                var asked = current;
                 try
                 {
-                    await Store.Update(asked, true);
+                    await Store.Update(link, true);
+                    if (Selected?.Name == active) pending = 0;
                     Store.Save(settings);
-                    ShowFigures();
                 }
                 catch (Exception)
                 {
@@ -329,77 +521,261 @@ namespace VoidWire
             }
         }
 
-        private async Task Refresh(bool loud)
+        private void ShowLog()
         {
-            string failure = null;
-            foreach (var subscription in settings.Subscriptions.ToList())
+            try
             {
-                try { await Store.Update(subscription, false); }
-                catch (Exception e) { failure = e.Message; }
+                if (ringlog == null) ringlog = new Tunnel.Ringlogger(Path.Combine(Store.Folder, "log.bin"), "GUI");
+                var lines = ringlog.FollowFromCursor(ref logCursor);
+                if (lines.Count == 0) return;
+                log.AppendText(string.Join(Environment.NewLine, lines) + Environment.NewLine);
+                if (log.Text.Length > 200000) log.Text = log.Text.Substring(log.Text.Length - 100000);
+                log.ScrollToEnd();
             }
-            Store.Save(settings);
-            // The configs were replaced: keep the same one picked, by name.
-            var name = chosen?.Name;
-            chosen = current?.Entries.FirstOrDefault(e => e.Name == name) ?? current?.Entries.FirstOrDefault();
-            ShowList();
-            ShowFigures();
-            if (loud && failure != null) MessageBox.Show(failure, "Void Wire");
+            catch (IOException)
+            {
+            }
         }
 
-        private async void AddLink()
+        private void SaveLog()
         {
-            var input = new TextBox { Margin = new Thickness(10), MinWidth = 340 };
-            var ok = new Button { Content = "OK", IsDefault = true, Margin = new Thickness(10), Padding = new Thickness(20, 4, 20, 4) };
+            var dialog = new Microsoft.Win32.SaveFileDialog { FileName = "voidwire-log.txt", Filter = "Text|*.txt" };
+            if (dialog.ShowDialog(this) == true) File.WriteAllText(dialog.FileName, log.Text);
+        }
+
+        private void ShowAddMenu(Button anchor)
+        {
+            var menu = new Forms.ContextMenuStrip { RightToLeft = Persian ? Forms.RightToLeft.Yes : Forms.RightToLeft.No };
+            menu.Items.Add(T("افزودن لینک اشتراک…", "Add subscription link…"), null, (s, e) => AddLink(null));
+            menu.Items.Add(T("وارد کردن تانل از فایل…\tCtrl+O", "Import tunnel(s) from file…\tCtrl+O"), null, (s, e) => ImportFiles());
+            menu.Items.Add(T("تانل خالی…\tCtrl+N", "Add empty tunnel…\tCtrl+N"), null, (s, e) => AddEmpty());
+            menu.Show(Forms.Cursor.Position);
+        }
+
+        private string AskLink(string title)
+        {
+            var input = new TextBox { Margin = new Thickness(12), MinWidth = 380, FlowDirection = FlowDirection.LeftToRight };
+            var ok = new Button { Content = "OK", IsDefault = true, Margin = new Thickness(12), HorizontalAlignment = HorizontalAlignment.Right };
             var panel = new StackPanel();
             panel.Children.Add(input);
             panel.Children.Add(ok);
-            var dialog = new Window
-            {
-                Title = T("لینک اشتراک", "Subscription link"), Content = panel, Owner = this,
-                SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner
-            };
+            var dialog = Dialog(title, panel);
+            dialog.SizeToContent = SizeToContent.WidthAndHeight;
             ok.Click += (s, e) => dialog.DialogResult = true;
             input.Focus();
-            if (dialog.ShowDialog() != true) return;
-            var url = input.Text.Trim();
+            return dialog.ShowDialog() == true ? input.Text.Trim() : null;
+        }
+
+        private Window Dialog(string title, object content) => new Window
+        {
+            Title = title, Content = content, Owner = this, Background = Background, Foreground = Brushes.White,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, FlowDirection = FlowDirection
+        };
+
+        /// <summary>With <paramref name="tunnel"/>, the link is added to show the figures of that config.</summary>
+        private async void AddLink(TunnelInfo tunnel)
+        {
+            var url = AskLink(tunnel == null ? T("لینک اشتراک", "Subscription link")
+                : T("لینک اشتراک ", "Subscription link for ") + tunnel.Name);
+            if (url == null) return;
+            await AddLink(url, tunnel);
+        }
+
+        private async Task AddLink(string url, TunnelInfo tunnel)
+        {
             if (!url.StartsWith("https://"))
             {
                 MessageBox.Show(T("لینک باید با https:// شروع شود", "The link must start with https://"), "Void Wire");
                 return;
             }
-            var subscription = settings.Subscriptions.FirstOrDefault(s => s.Url == url) ?? new Subscription { Url = url };
+            var link = settings.Link(url) ?? new Subscription { Url = url };
             try
             {
-                await Store.Update(subscription, false);
+                // With a config already there, figures alone are enough.
+                await Store.Update(link, tunnel != null);
+                if (tunnel != null && !link.HasUsage) throw new InvalidDataException("This link reports no usage");
             }
             catch (Exception e)
             {
                 MessageBox.Show(e.Message, "Void Wire");
                 return;
             }
-            if (!settings.Subscriptions.Contains(subscription)) settings.Subscriptions.Add(subscription);
-            current = subscription;
-            chosen = subscription.Entries.FirstOrDefault();
+            if (!settings.Subscriptions.Contains(link)) settings.Subscriptions.Add(link);
+            if (tunnel != null) tunnel.Url = url;
+            else settings.Apply(link);
             Store.Save(settings);
-            ShowList();
-            ShowFigures();
+            ShowList(tunnel?.Name ?? settings.Tunnels.LastOrDefault(t => t.Url == url)?.Name);
         }
 
-        private async void RemoveLink()
+        private async Task UpdateLinks(bool loud)
         {
-            if (current == null || busy) return;
-            var names = string.Join(", ", current.Entries.Select(e => e.Name));
-            if (MessageBox.Show(T("این اشتراک حذف شود؟\n", "Remove this link?\n") + names, "Void Wire", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
-                return;
-            if (IsUp()) await Run(() => Tunnel.Service.Remove(ConfigPath, true));
-            File.Delete(ConfigPath);
-            settings.Subscriptions.Remove(current);
-            current = settings.Subscriptions.FirstOrDefault();
-            chosen = current?.Entries.FirstOrDefault();
+            string failure = null;
+            var selected = Selected?.Name;
+            foreach (var link in settings.Subscriptions.ToList())
+            {
+                // A link that only reports figures for a file config brings no tunnels of its own.
+                try
+                {
+                    await Store.Update(link, !settings.Tunnels.Any(t => t.Url == link.Url && t.FromLink));
+                    settings.Apply(link);
+                }
+                catch (Exception e) { failure = e.Message; }
+            }
             Store.Save(settings);
-            ShowList();
-            ShowFigures();
+            ShowList(selected);
+            if (loud && failure != null) MessageBox.Show(failure, "Void Wire");
+        }
+
+        private async void ImportFiles()
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "WireGuard|*.conf;*.zip|*.*|*.*", Multiselect = true };
+            if (dialog.ShowDialog(this) != true) return;
+            var found = new List<KeyValuePair<string, string>>();
+            try
+            {
+                foreach (var file in dialog.FileNames)
+                {
+                    if (file.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                        using (var zip = ZipFile.OpenRead(file))
+                            foreach (var entry in zip.Entries.Where(x => x.Name.EndsWith(".conf", StringComparison.OrdinalIgnoreCase) && x.Length < 65536))
+                                using (var reader = new StreamReader(entry.Open()))
+                                    found.Add(new KeyValuePair<string, string>(Path.GetFileNameWithoutExtension(entry.Name), reader.ReadToEnd()));
+                    else if (new FileInfo(file).Length < 65536)
+                        found.Add(new KeyValuePair<string, string>(Path.GetFileNameWithoutExtension(file), File.ReadAllText(file)));
+                }
+            }
+            catch (Exception e)
+            {
+                MessageBox.Show(e.Message, "Void Wire");
+                return;
+            }
+            var added = new List<TunnelInfo>();
+            var links = new List<string>();
+            foreach (var file in found)
+            {
+                var problem = Check(file.Value);
+                if (problem != null) { MessageBox.Show(file.Key + ": " + problem, "Void Wire"); continue; }
+                var tunnel = new TunnelInfo { Name = settings.FreeName(file.Key), Config = file.Value };
+                settings.Tunnels.Add(tunnel);
+                added.Add(tunnel);
+                links.Add(Regex.Match(file.Value, @"(?im)^[ \t]*#[ \t]*Subscription[ \t]*[=:][ \t]*(https://\S+)").Groups[1].Value);
+            }
+            if (added.Count == 0) return;
+            Store.Save(settings);
+            ShowList(added[0].Name);
+            for (var i = 0; i < added.Count; i++)
+                if (links[i] != "") await AddLink(links[i], added[i]);
+            // A file says nothing about volume or days: offer to add the link that does.
+            if (added.Count == 1 && links[0] == "") AddLink(added[0]);
+        }
+
+        // Scripts in a config would run with full system rights, so they are refused.
+        private string Check(string config)
+        {
+            if (Regex.IsMatch(config, @"(?im)^\s*(PreUp|PostUp|PreDown|PostDown)\s*=")) return T("اسکریپت مجاز نیست", "Scripts are not allowed");
+            if (Keys.Public(Settings.PrivateKey(config)) == "") return T("کلید خصوصی درست نیست", "Invalid private key");
+            return null;
+        }
+
+        private void AddEmpty()
+        {
+            var tunnel = new TunnelInfo { Name = settings.FreeName("tunnel"), Config = "[Interface]\r\nPrivateKey = " + Keys.NewPrivate() + "\r\n" };
+            Edit(tunnel);
+        }
+
+        private async void Edit(TunnelInfo tunnel)
+        {
+            var isNew = !settings.Tunnels.Contains(tunnel);
+            var name = new TextBox { Text = tunnel.Name, MaxLength = 15, FlowDirection = FlowDirection.LeftToRight };
+            var key = new TextBox { IsReadOnly = true, Text = Keys.Public(Settings.PrivateKey(tunnel.Config)), FlowDirection = FlowDirection.LeftToRight };
+            var config = new TextBox
+            {
+                Text = tunnel.Config.Replace("\r\n", "\n").Replace("\n", "\r\n"), AcceptsReturn = true, FontFamily = new FontFamily("Consolas"),
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                FlowDirection = FlowDirection.LeftToRight, Margin = new Thickness(0, 8, 0, 8)
+            };
+            config.TextChanged += (s, e) => key.Text = Keys.Public(Settings.PrivateKey(config.Text));
+
+            // WireGuard for Windows blocks other traffic exactly when a /0 route is used.
+            const string whole = "0.0.0.0/0", halves = "0.0.0.0/1, 128.0.0.0/1";
+            var block = new CheckBox
+            {
+                Content = T("مسدود کردن ترافیک خارج از تانل (kill-switch)", "Block untunneled traffic (kill-switch)"),
+                IsChecked = config.Text.Contains(whole), IsEnabled = config.Text.Contains(whole) || config.Text.Contains(halves)
+            };
+            block.Click += (s, e) => config.Text = block.IsChecked == true
+                ? config.Text.Replace(halves, whole).Replace("::/1, 8000::/1", "::/0")
+                : config.Text.Replace(whole, halves).Replace("::/0", "::/1, 8000::/1");
+
+            var panel = new DockPanel { Margin = new Thickness(12) };
+            var top = new StackPanel();
+            top.Children.Add(Text(T("نام:", "Name:")));
+            top.Children.Add(name);
+            top.Children.Add(Text(T("کلید عمومی:", "Public key:")));
+            top.Children.Add(key);
+            DockPanel.SetDock(top, Dock.Top);
+            panel.Children.Add(top);
+            var bottom = new DockPanel();
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+            var save = new Button { Content = T("ذخیره", "Save"), Margin = new Thickness(6, 0, 0, 0), IsDefault = false };
+            var cancel = new Button { Content = T("انصراف", "Cancel"), Margin = new Thickness(6, 0, 0, 0), IsCancel = true };
+            buttons.Children.Add(save);
+            buttons.Children.Add(cancel);
+            DockPanel.SetDock(buttons, Dock.Right);
+            bottom.Children.Add(buttons);
+            bottom.Children.Add(block);
+            DockPanel.SetDock(bottom, Dock.Bottom);
+            panel.Children.Add(bottom);
+            panel.Children.Add(config);
+
+            var dialog = Dialog(isNew ? T("تانل جدید", "Create new tunnel") : T("ویرایش تانل", "Edit tunnel"), panel);
+            dialog.Width = 560;
+            dialog.Height = 460;
+            var newName = tunnel.Name;
+            save.Click += (s, e) =>
+            {
+                newName = name.Text.Trim();
+                var problem = Check(config.Text);
+                if (!Regex.IsMatch(newName, "^[a-zA-Z0-9_=+.-]{1,15}$")) problem = T("نام نامعتبر است", "Invalid name");
+                else if (settings.Tunnels.Any(t => t != tunnel && string.Equals(t.Name, newName, StringComparison.OrdinalIgnoreCase)))
+                    problem = T("این نام تکراری است", "That name is taken");
+                if (problem != null) MessageBox.Show(problem, "Void Wire");
+                else dialog.DialogResult = true;
+            };
+            if (dialog.ShowDialog() != true) return;
+            var wasActive = !isNew && tunnel.Name == active;
+            if (wasActive) await Deactivate();
+            tunnel.Name = newName;
+            tunnel.Config = config.Text;
+            if (isNew) settings.Tunnels.Add(tunnel);
+            Store.Save(settings);
+            ShowList(tunnel.Name);
+            if (wasActive) await Toggle(tunnel);
+        }
+
+        private async Task DeleteSelected()
+        {
+            var tunnel = Selected;
+            if (tunnel == null || busy) return;
+            if (MessageBox.Show(T("این تانل حذف شود؟ ", "Delete this tunnel? ") + tunnel.Name, "Void Wire", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                return;
+            if (tunnel.Name == active) await Deactivate();
+            File.Delete(ConfigPath(tunnel.Name));
+            settings.Delete(tunnel);
+            Store.Save(settings);
+            ShowList(null);
+        }
+
+        private void Export()
+        {
+            if (settings.Tunnels.Count == 0) return;
+            var dialog = new Microsoft.Win32.SaveFileDialog { FileName = "voidwire-export.zip", Filter = "Zip|*.zip" };
+            if (dialog.ShowDialog(this) != true) return;
+            File.Delete(dialog.FileName);
+            using (var zip = ZipFile.Open(dialog.FileName, ZipArchiveMode.Create))
+                foreach (var tunnel in settings.Tunnels)
+                    using (var writer = new StreamWriter(zip.CreateEntry(tunnel.Name + ".conf").Open()))
+                        writer.Write(tunnel.Config);
         }
     }
 }

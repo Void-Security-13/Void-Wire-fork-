@@ -17,12 +17,17 @@ namespace VoidWire
             {
                 if (!first) return 0;
                 var app = new Application();
+                app.Resources.MergedDictionaries.Add((ResourceDictionary)Application.LoadComponent(
+                    new Uri("/VoidWire;component/Theme.xaml", UriKind.Relative)));
+                // Closing the window keeps the program in the tray.
+                app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 app.DispatcherUnhandledException += (s, e) =>
                 {
                     MessageBox.Show(e.Exception.Message, "Void Wire");
                     e.Handled = true;
                 };
-                return app.Run(new MainWindow());
+                new MainWindow().Show();
+                return app.Run();
             }
         }
     }
