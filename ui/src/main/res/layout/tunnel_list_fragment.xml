@@ -30,6 +30,10 @@
         android:background="?attr/colorSurface"
         android:clipChildren="false">
 
+        <com.wireguard.android.widget.VoidBackgroundView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -87,6 +91,16 @@
         </LinearLayout>
 
         </FrameLayout>
+
+        <com.wireguard.android.widget.TeamFooter
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackground"
+            android:gravity="center"
+            android:padding="10dp"
+            android:text="@string/team_footer"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="13sp" />
         </LinearLayout>
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -94,7 +108,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|end"
-            android:layout_margin="@dimen/fab_margin"
+            android:layout_marginEnd="@dimen/fab_margin"
+            android:layout_marginBottom="72dp"
+            app:backgroundTint="?attr/colorPrimary"
             android:nextFocusUp="@id/tunnel_list"
             app:srcCompat="@drawable/ic_action_add_white" />
 

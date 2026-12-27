@@ -272,7 +272,7 @@
     <string name="subscription_days_left">Days left</string>
     <string name="subscription_unlimited">∞</string>
     <string name="subscription_expired">Expired</string>
-    <string name="telegram_channel">Telegram</string>
     <string name="telegram_url" translatable="false">https://t.me/VoidSecurity13</string>
     <string name="language_switch" translatable="false">فارسی</string>
+    <string name="team_footer">Made by team\n<font color="#FF1414">\u200E@VoidSecurity13</font></string>
 </resources>
