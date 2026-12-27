@@ -247,7 +247,7 @@
     <string name="version_summary">%1$s بک اند %2$s</string>
     <string name="version_summary_checking">در حال بررسی نگارش پس‌زمینه %s</string>
     <string name="version_summary_unknown">نگارش %s ناشناخته</string>
-    <string name="version_title">WireGuard برای اندروید نگارش %s</string>
+    <string name="version_title">Void Wire برای اندروید نگارش %s</string>
     <string name="vpn_not_authorized_error">کاربر به سرویس VPN اجازه نداد</string>
     <string name="vpn_start_error">نمی‌توان سرویس VPN اندروید را آغاز کرد</string>
     <string name="zip_export_error">نمی‌توان تونل‌ها را برون‎برد: %s</string>
@@ -258,4 +258,17 @@
     <string name="biometric_prompt_private_key_title">برای دیدن کلید خصوصی، هویت خود را تایید کنید</string>
     <string name="biometric_auth_error">شکست در تایید هویت</string>
     <string name="biometric_auth_error_reason">شکست در تایید هویت: %s</string>
+    <string name="subscription_title">لینک ساب</string>
+    <string name="subscription_update">ذخیره و آپدیت</string>
+    <string name="subscription_updated">ساب آپدیت شد: %d</string>
+    <string name="subscription_failed">آپدیت ناموفق: %s</string>
+    <string name="subscription_empty">کانفیگ وایرگارد در این لینک نیست</string>
+    <string name="subscription_https_only">لینک باید با https:// شروع شود</string>
+    <string name="subscription_add">افزودن لینک ساب</string>
+    <string name="subscription_refresh">آپدیت</string>
+    <string name="subscription_data_left">حجم باقی‌مانده</string>
+    <string name="subscription_days_left">روز باقی‌مانده</string>
+    <string name="subscription_expired">تمام شده</string>
+    <string name="telegram_channel">کانال تلگرام</string>
+    <string name="language_switch" translatable="false">English</string>
 </resources>

@@ -30,5 +30,10 @@
         <item name="colorOnSurfaceInverse">@color/md_theme_dark_inverseOnSurface</item>
         <item name="colorSurfaceInverse">@color/md_theme_dark_inverseSurface</item>
         <item name="colorPrimaryInverse">@color/md_theme_dark_inversePrimary</item>
+        <item name="colorSurfaceContainerLowest">#000000</item>
+        <item name="colorSurfaceContainerLow">#0D0A0B</item>
+        <item name="colorSurfaceContainer">#121013</item>
+        <item name="colorSurfaceContainerHigh">#1A1416</item>
+        <item name="colorSurfaceContainerHighest">#22191B</item>
     </style>
 </resources>

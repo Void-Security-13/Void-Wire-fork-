@@ -19,6 +19,8 @@ import com.wireguard.android.R
 import com.wireguard.android.fragment.TunnelDetailFragment
 import com.wireguard.android.fragment.TunnelEditorFragment
 import com.wireguard.android.model.ObservableTunnel
+import com.wireguard.android.util.SubscriptionManager
+import com.wireguard.android.util.SubscriptionUi
 
 /**
  * CRUD interface for WireGuard tunnels. This activity serves as the main entry point to the
@@ -88,6 +90,11 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
             }
             // This menu item is handled by the editor fragment.
             R.id.menu_action_save -> false
+            R.id.menu_subscription -> {
+                SubscriptionUi.showDialog(this)
+                true
+            }
+
             R.id.menu_settings -> {
                 startActivity(Intent(this, SettingsActivity::class.java))
                 true
@@ -95,6 +102,12 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
 
             else -> super.onOptionsItemSelected(item)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (SubscriptionManager.isDue())
+            SubscriptionUi.update(this, manual = false)
     }
 
     override fun onSelectedTunnelChanged(

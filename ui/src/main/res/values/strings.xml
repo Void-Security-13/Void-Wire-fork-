@@ -66,7 +66,13 @@
     <string name="allow_remote_control_intents_summary_on">External apps may toggle tunnels (advanced)</string>
     <string name="allow_remote_control_intents_title">Allow remote control apps</string>
     <string name="allowed_ips">Allowed IPs</string>
-    <string name="app_name" translatable="false">WireGuard</string>
+    <string name="app_name" translatable="false">Void Wire</string>
+    <string name="subscription_title">Subscription</string>
+    <string name="subscription_update">Save and update</string>
+    <string name="subscription_updated">Subscription updated: %d</string>
+    <string name="subscription_failed">Update failed: %s</string>
+    <string name="subscription_empty">No WireGuard config in this link</string>
+    <string name="subscription_https_only">The link must start with https://</string>
     <string name="bad_config_context">%1$s\'s %2$s</string>
     <string name="bad_config_context_top_level">%s</string>
     <string name="bad_config_error">%1$s in %2$s</string>
@@ -249,7 +255,7 @@
     <string name="version_summary">%1$s backend %2$s</string>
     <string name="version_summary_checking">Checking %s backend version</string>
     <string name="version_summary_unknown">Unknown %s version</string>
-    <string name="version_title">WireGuard for Android v%s</string>
+    <string name="version_title">Void Wire for Android v%s</string>
     <string name="vpn_not_authorized_error">VPN service not authorized by user</string>
     <string name="vpn_start_error">Unable to start Android VPN service</string>
     <string name="zip_export_error">Unable to export tunnels: %s</string>
@@ -260,4 +266,13 @@
     <string name="biometric_prompt_private_key_title">Authenticate to view private key</string>
     <string name="biometric_auth_error">Authentication failure</string>
     <string name="biometric_auth_error_reason">Authentication failure: %s</string>
+    <string name="subscription_add">Add subscription</string>
+    <string name="subscription_refresh">Update</string>
+    <string name="subscription_data_left">Data left</string>
+    <string name="subscription_days_left">Days left</string>
+    <string name="subscription_unlimited">∞</string>
+    <string name="subscription_expired">Expired</string>
+    <string name="telegram_channel">Telegram</string>
+    <string name="telegram_url" translatable="false">https://t.me/VoidSecurity13</string>
+    <string name="language_switch" translatable="false">فارسی</string>
 </resources>
