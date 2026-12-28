@@ -28,7 +28,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-/** Connection state and duration of the running tunnel, with an on-demand speed test through it. */
+/** Connection state, duration and live traffic of the running tunnel, with a speed test and the best-route test. */
 class LivePanel(context: Context, attrs: AttributeSet?) : FrameLayout(context, attrs) {
     private var job: Job? = null
     private var last: Sample? = null
@@ -39,9 +39,9 @@ class LivePanel(context: Context, attrs: AttributeSet?) : FrameLayout(context, a
 
     init {
         LayoutInflater.from(context).inflate(R.layout.live_panel, this, true)
-        show(R.string.live_disconnected, R.color.live_off, "")
+        show(R.string.live_disconnected, R.color.live_off, 0, 0, "")
         clearResult()
-        findViewById<View>(R.id.live_test).setOnClickListener { runTest() }
+        findViewById<View>(R.id.live_speed).setOnClickListener { runTest() }
         findViewById<View>(R.id.live_best).setOnClickListener {
             RealDelay.bestRoute(context, ::showRoutes)
             showBest()
@@ -98,7 +98,7 @@ class LivePanel(context: Context, attrs: AttributeSet?) : FrameLayout(context, a
                     test?.cancel()
                     clearResult()
                 }
-                show(R.string.live_disconnected, R.color.live_off, "")
+                show(R.string.live_disconnected, R.color.live_off, 0, 0, "")
                 return
             }
             SubscriptionManager.setActiveTunnel(tunnel.name)
@@ -112,12 +112,14 @@ class LivePanel(context: Context, attrs: AttributeSet?) : FrameLayout(context, a
             last = now
             if (before != null)
                 SubscriptionManager.addTraffic((now.rx - before.rx + now.tx - before.tx).coerceAtLeast(0))
+            val down = before?.let { (now.rx - it.rx).coerceAtLeast(0) * 1000 / (now.at - it.at) } ?: 0
+            val up = before?.let { (now.tx - it.tx).coerceAtLeast(0) * 1000 / (now.at - it.at) } ?: 0
             // WireGuard renews its handshake every two minutes while traffic flows.
             val handshake = statistics.peers().maxOfOrNull { statistics.peer(it)?.latestHandshakeEpochMillis ?: 0 } ?: 0
             val alive = handshake > 0 && System.currentTimeMillis() - handshake < 180_000
             val duration = DateUtils.formatElapsedTime((now.at - tunnel.upSince) / 1000)
-            if (alive) show(R.string.live_connected, R.color.live_on, duration)
-            else show(R.string.live_waiting, R.color.live_wait, duration)
+            if (alive) show(R.string.live_connected, R.color.live_on, down, up, duration)
+            else show(R.string.live_waiting, R.color.live_wait, down, up, duration)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -125,12 +127,14 @@ class LivePanel(context: Context, attrs: AttributeSet?) : FrameLayout(context, a
         }
     }
 
-    private fun show(status: Int, color: Int, duration: String) {
+    private fun show(status: Int, color: Int, down: Long, up: Long, duration: String) {
         findViewById<TextView>(R.id.live_status).apply {
             setText(status)
             setTextColor(ContextCompat.getColor(context, color))
         }
         findViewById<TextView>(R.id.live_time).text = duration
+        findViewById<TextView>(R.id.live_down).text = speed(down)
+        findViewById<TextView>(R.id.live_up).text = speed(up)
     }
 
     private fun runTest() {
@@ -140,28 +144,19 @@ class LivePanel(context: Context, attrs: AttributeSet?) : FrameLayout(context, a
             try {
                 val tunnel = Application.getTunnelManager().getTunnels().firstOrNull { it.state == Tunnel.State.UP }
                 if (tunnel == null) {
-                    hint(R.string.speed_connect_first)
+                    hint(context.getString(R.string.speed_connect_first))
                     return@launch
                 }
                 tested = tunnel.name
-                result(R.id.live_down, "…")
-                result(R.id.live_up, "")
-                hint(R.string.speed_testing_download)
+                hint(context.getString(R.string.speed_testing_download))
                 val down = SpeedTest.download()
-                result(R.id.live_down, mbps(down))
-                result(R.id.live_up, "…")
-                hint(R.string.speed_testing_upload)
+                hint(context.getString(R.string.speed_testing_upload))
                 val up = SpeedTest.upload()
-                result(R.id.live_up, mbps(up))
-                hint(R.string.speed_again)
+                hint("⚡ \u2066↓ ${mbps(down)}   ↑ ${mbps(up)}\u2069")
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                for (id in intArrayOf(R.id.live_down, R.id.live_up)) {
-                    val view = findViewById<TextView>(id)
-                    if (view.text == "…" || view.text.isEmpty()) view.text = "—"
-                }
-                hint(R.string.speed_failed)
+                hint(context.getString(R.string.speed_failed))
             } finally {
                 if (test === running) test = null
             }
@@ -171,16 +166,17 @@ class LivePanel(context: Context, attrs: AttributeSet?) : FrameLayout(context, a
     private fun clearResult() {
         test = null
         tested = null
-        result(R.id.live_down, "—")
-        result(R.id.live_up, "—")
-        hint(R.string.speed_tap)
+        hint("")
     }
 
-    private fun result(id: Int, text: String) {
-        findViewById<TextView>(id).text = text
+    private fun hint(text: String) = findViewById<TextView>(R.id.live_hint).run {
+        this.text = text
+        visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    private fun hint(text: Int) = findViewById<TextView>(R.id.live_hint).setText(text)
+    private fun speed(bytes: Long) =
+        if (bytes >= 1024 * 1024) String.format(Locale.US, "%.1f MB/s", bytes / (1024.0 * 1024))
+        else String.format(Locale.US, "%.0f KB/s", bytes / 1024.0)
 
     private fun mbps(value: Double) = String.format(Locale.US, if (value < 10) "%.1f Mbps" else "%.0f Mbps", value)
 }
