@@ -32,6 +32,23 @@ jobs:
           Invoke-WebRequest -MaximumRetryCount 8 -RetryIntervalSec 60 https://download.wireguard.com/wireguard-nt/wireguard-nt-1.1.zip -OutFile nt.zip
           if ((Get-FileHash nt.zip).Hash -ne 'dceb30a9bc4be48cce0f74160fc88a585a2c2627366e8f846fc6658f9038dace') { throw 'wireguard-nt hash mismatch' }
           Expand-Archive nt.zip nt
+      # Proxy mode runs on wireproxy, built here from a fixed version of its source.
+      - name: Get wireproxy's source
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch v1.1.3 https://github.com/windtf/wireproxy wp
+          if ($LASTEXITCODE) { exit 1 }
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: wp/go.mod
+          cache: false
+      - name: Build wireproxy
+        shell: pwsh
+        run: |
+          $env:CGO_ENABLED = '0'
+          go -C wp build -trimpath -ldflags '-s -w' -o ../out/wireproxy.exe ./cmd/wireproxy
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item wp/LICENSE out/wireproxy-LICENSE.txt
       - name: Test that a tunnel comes up and the window opens
         shell: pwsh
         run: |

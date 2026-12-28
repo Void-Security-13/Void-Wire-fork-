@@ -280,8 +280,14 @@
     <string name="live_connected">● متصل</string>
     <string name="live_waiting">● در انتظار سرور…</string>
     <string name="live_disconnected">● قطع</string>
-    <string name="live_download">↓ دانلود</string>
-    <string name="live_upload">↑ آپلود</string>
+    <string name="live_download">↓ سرعت دانلود</string>
+    <string name="live_upload">↑ سرعت آپلود</string>
+    <string name="speed_tap">⚡ برای تست سرعت تانل بزنید (تا ۱۴ مگابایت مصرف)</string>
+    <string name="speed_testing_download">در حال تست دانلود…</string>
+    <string name="speed_testing_upload">در حال تست آپلود…</string>
+    <string name="speed_again">⚡ برای تست دوباره بزنید</string>
+    <string name="speed_connect_first">اول متصل شوید، بعد تست کنید</string>
+    <string name="speed_failed">تست سرعت ناموفق بود. دوباره بزنید</string>
     <string name="alert_channel">هشدار حجم و زمان</string>
     <string name="alert_data_low">حجم سرویس رو به تمام شدن است.</string>
     <string name="alert_data_finished">حجم سرویس تمام شد.</string>

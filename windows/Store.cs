@@ -44,6 +44,10 @@ namespace VoidWire
         public List<TunnelInfo> Tunnels { get; set; } = new List<TunnelInfo>();
         public List<Subscription> Subscriptions { get; set; } = new List<Subscription>();
         public string Language { get; set; } = "en";
+        /// <summary>"tun": all traffic through a network adapter. "proxy": only programs that use the system proxy.</summary>
+        public string Mode { get; set; } = "tun";
+        /// <summary>Set while the system proxy points at Void Wire.</summary>
+        public ProxyBackup ProxyBackup { get; set; }
 
         public Subscription Link(string url) => Subscriptions.FirstOrDefault(s => s.Url == url);
 

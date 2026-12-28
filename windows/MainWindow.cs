@@ -57,7 +57,10 @@ namespace VoidWire
         private TextBox log;
         private UsageRing ring;
         private TextBlock dataLeft, daysLeft, used;
-        private Button linkButton, activate;
+        private Button linkButton, activate, connect;
+        private TextBlock proxyInfo;
+        private RadioButton tunChoice, proxyChoice;
+        private Proxy proxy;
         private TextBlock state, rxTx, handshake;
         private string active;
         private bool busy, quitting;
@@ -85,6 +88,10 @@ namespace VoidWire
         {
             Store.Prepare();
             settings = Store.Load();
+            // Left over if the program or Windows stopped while in proxy mode.
+            ClearSystemProxy();
+            Application.Current.SessionEnding += (s, e) => StopProxy();
+            Application.Current.Exit += (s, e) => StopProxy();
             // The first test build kept only links: fetch their configs again.
             if (settings.Tunnels.Count == 0) foreach (var link in settings.Subscriptions) settings.Apply(link);
             Title = "Void Wire";
@@ -164,6 +171,13 @@ namespace VoidWire
                 menu.Add(item);
             }
             menu.Add(new Forms.ToolStripSeparator());
+            foreach (var mode in new[] { "tun", "proxy" })
+            {
+                var item = new Forms.ToolStripMenuItem(mode == "tun" ? "TUN" : "Proxy") { Checked = settings.Mode == mode };
+                item.Click += async (s, e) => await SetMode(mode);
+                menu.Add(item);
+            }
+            menu.Add(new Forms.ToolStripSeparator());
             menu.Add(T("باز کردن Void Wire", "Manage tunnels…"), null, (s, e) => Restore());
             menu.Add(T("خروج", "Exit"), null, async (s, e) => await Quit());
         }
@@ -202,6 +216,42 @@ namespace VoidWire
             footer.Children.Add(team);
             DockPanel.SetDock(footer, Dock.Bottom);
             root.Children.Add(footer);
+
+            // Connect button and mode, as in v2rayN.
+            var control = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+            connect = Btn("", async () =>
+            {
+                if (pinging) return;
+                if (active != null) await Deactivate();
+                else if (Selected != null) await Toggle(Selected);
+            });
+            connect.FontSize = 16;
+            connect.FontWeight = FontWeights.Bold;
+            connect.MinWidth = 160;
+            connect.Padding = new Thickness(16, 7, 16, 7);
+            connect.Margin = new Thickness(0, 0, 14, 0);
+            control.Children.Add(connect);
+            foreach (var mode in new[] { "tun", "proxy" })
+            {
+                var choice = new RadioButton
+                {
+                    Content = mode == "tun" ? "TUN" : "Proxy", GroupName = "mode", IsChecked = settings.Mode == mode, Foreground = Brushes.White,
+                    VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 14, 0),
+                    ToolTip = mode == "tun" ? T("همه ترافیک کامپیوتر از تانل می‌رود", "All of the computer's traffic uses the tunnel")
+                        : T("فقط برنامه‌هایی که از پروکسی ویندوز استفاده می‌کنند، مثل مرورگر", "Only programs that use the Windows proxy, such as browsers")
+                };
+                choice.Click += async (s, e) => await SetMode(mode);
+                control.Children.Add(choice);
+                if (mode == "tun") tunChoice = choice;
+                else proxyChoice = choice;
+            }
+            proxyInfo = Text("", 12, Brush("#B9A9AB"));
+            proxyInfo.VerticalAlignment = VerticalAlignment.Center;
+            proxyInfo.FlowDirection = FlowDirection.LeftToRight;
+            control.Children.Add(proxyInfo);
+            DockPanel.SetDock(control, Dock.Bottom);
+            root.Children.Add(control);
 
             var tabs = new TabControl();
             var page = new Grid { Margin = new Thickness(6) };
@@ -258,6 +308,7 @@ namespace VoidWire
             root.Children.Add(tabs);
             Content = root;
             ShowList(select);
+            ShowState();
         }
 
         private void ShowList(string select)
@@ -407,12 +458,19 @@ namespace VoidWire
 
         private void ShowState()
         {
+            if (connect != null)
+            {
+                connect.Content = active == null ? T("اتصال", "Connect") : T("قطع اتصال", "Disconnect");
+                connect.Background = Brush(active == null ? "#E50914" : "#1F5C3A");
+                connect.IsEnabled = !busy && (active != null || Selected != null);
+                proxyInfo.Text = proxy == null ? "" : $"HTTP 127.0.0.1:{proxy.HttpPort}   SOCKS 127.0.0.1:{proxy.SocksPort}";
+            }
             var tunnel = Selected;
             if (tunnel == null || ring == null) return;
             var on = tunnel.Name == active;
             state.Text = on ? T("● فعال", "● Active") : T("○ غیرفعال", "○ Inactive");
             state.Foreground = Brush(on ? "#35D07F" : "#999999");
-            activate.Content = on ? T("غیرفعال‌سازی", "Deactivate") : T("فعال‌سازی", "Activate");
+            activate.Content = on ? T("قطع", "Disconnect") : T("اتصال", "Connect");
             activate.IsEnabled = !busy;
             if (!on)
             {
@@ -459,6 +517,7 @@ namespace VoidWire
 
         private string FindActive()
         {
+            if (proxy != null) return proxy.Alive ? proxy.Name : null;
             var running = new HashSet<string>(ServiceController.GetServices()
                 .Where(s => s.ServiceName.StartsWith("WireGuardTunnel$") &&
                     (s.Status == ServiceControllerStatus.Running || s.Status == ServiceControllerStatus.StartPending))
@@ -466,7 +525,45 @@ namespace VoidWire
             return settings.Tunnels.FirstOrDefault(t => running.Contains(ServiceName(t.Name)))?.Name;
         }
 
-        private async Task Toggle(TunnelInfo tunnel)
+        private void SaveSettings() => Store.Save(settings);
+
+        private void ClearSystemProxy()
+        {
+            try { SystemProxy.Restore(settings, SaveSettings); }
+            catch (Exception e) { MessageBox.Show(e.Message, "Void Wire"); }
+        }
+
+        private void StopProxy()
+        {
+            if (proxy == null) return;
+            ClearSystemProxy();
+            proxy.Stop();
+            proxy = null;
+        }
+
+        private async Task SetMode(string mode)
+        {
+            if (busy || pinging || settings.Mode == mode)
+            {
+                ShowMode();
+                return;
+            }
+            var connected = settings.Tunnels.FirstOrDefault(t => t.Name == active);
+            if (connected != null) await Deactivate();
+            settings.Mode = mode;
+            SaveSettings();
+            ShowMode();
+            if (connected != null) await Toggle(connected);
+        }
+
+        private void ShowMode()
+        {
+            tunChoice.IsChecked = settings.Mode == "tun";
+            proxyChoice.IsChecked = settings.Mode == "proxy";
+        }
+
+        /// <param name="system">False for a test connection, which leaves the Windows proxy alone.</param>
+        private async Task Toggle(TunnelInfo tunnel, bool system = true)
         {
             if (busy) return;
             if (tunnel.Name == active) { await Deactivate(); return; }
@@ -474,9 +571,19 @@ namespace VoidWire
             await Run(() =>
             {
                 // One tunnel at a time, like WireGuard itself.
-                if (previous != null) Tunnel.Service.Remove(ConfigPath(previous), true);
-                File.WriteAllText(ConfigPath(tunnel.Name), tunnel.Config);
-                Tunnel.Service.Add(ConfigPath(tunnel.Name), true);
+                if (proxy != null) StopProxy();
+                else if (previous != null) Tunnel.Service.Remove(ConfigPath(previous), true);
+                lastBytes = -1;
+                if (settings.Mode == "proxy")
+                {
+                    proxy = Proxy.Start(tunnel.Name, tunnel.Config);
+                    if (system) SystemProxy.Set(settings, proxy.HttpPort, SaveSettings);
+                }
+                else
+                {
+                    File.WriteAllText(ConfigPath(tunnel.Name), tunnel.Config);
+                    Tunnel.Service.Add(ConfigPath(tunnel.Name), true);
+                }
             });
         }
 
@@ -484,7 +591,11 @@ namespace VoidWire
         {
             var name = active;
             if (name == null) return;
-            await Run(() => Tunnel.Service.Remove(ConfigPath(name), true));
+            await Run(() =>
+            {
+                if (proxy != null) StopProxy();
+                else Tunnel.Service.Remove(ConfigPath(name), true);
+            });
         }
 
         private async Task Run(Action action)
@@ -499,6 +610,11 @@ namespace VoidWire
 
         private void Refresh()
         {
+            if (proxy != null && !proxy.Alive)
+            {
+                StopProxy();
+                tray.ShowBalloonTip(8000, "Void Wire", T("پروکسی متوقف شد. گزارش را ببینید.", "The proxy stopped. See the log."), Forms.ToolTipIcon.Warning);
+            }
             var now = FindActive();
             if (now != active)
             {
@@ -520,15 +636,24 @@ namespace VoidWire
             {
                 try
                 {
-                    var peers = Tunnel.Service.GetAdapter(ConfigPath(active)).GetConfiguration().Peers;
                     ulong rx = 0, tx = 0;
                     var last = DateTime.MinValue;
-                    foreach (var peer in peers)
+                    if (proxy != null)
                     {
-                        rx += peer.RxBytes;
-                        tx += peer.TxBytes;
-                        if (peer.LastHandshake > last) last = peer.LastHandshake;
+                        var running = proxy;
+                        var stats = await running.Stats();
+                        if (running != proxy) return;
+                        rx = stats.Item1;
+                        tx = stats.Item2;
+                        last = stats.Item3;
                     }
+                    else
+                        foreach (var peer in Tunnel.Service.GetAdapter(ConfigPath(active)).GetConfiguration().Peers)
+                        {
+                            rx += peer.RxBytes;
+                            tx += peer.TxBytes;
+                            if (peer.LastHandshake > last) last = peer.LastHandshake;
+                        }
                     var bytes = (long)(rx + tx);
                     if (lastBytes >= 0 && bytes >= lastBytes) pending += bytes - lastBytes;
                     lastBytes = bytes;
@@ -566,6 +691,12 @@ namespace VoidWire
 
         private void ShowLog()
         {
+            while (Proxy.Lines.TryDequeue(out var line))
+            {
+                log.AppendText(line + Environment.NewLine);
+                log.ScrollToEnd();
+            }
+            if (log.Text.Length > 200000) log.Text = log.Text.Substring(log.Text.Length - 100000);
             try
             {
                 if (ringlog == null) ringlog = new Tunnel.Ringlogger(Path.Combine(Store.Folder, "log.bin"), "GUI");
@@ -755,11 +886,12 @@ namespace VoidWire
             long? time = null;
             try
             {
-                if (temporary) await Toggle(tunnel);
+                if (temporary) await Toggle(tunnel, false);
                 if (tunnel.Name == active)
                 {
                     await Task.Delay(1000);
-                    time = await Task.Run(() => Ping.Measure());
+                    var port = proxy?.HttpPort;
+                    time = await Task.Run(() => Ping.Measure(port));
                 }
             }
             finally

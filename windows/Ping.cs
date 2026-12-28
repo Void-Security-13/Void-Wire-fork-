@@ -13,9 +13,10 @@ namespace VoidWire
     /// </summary>
     public static class Ping
     {
-        public static long? Measure() => Probe("www.gstatic.com") ?? Probe("www.google.com");
+        public static long? Measure(int? proxyPort = null) =>
+            Probe("www.gstatic.com", proxyPort) ?? Probe("www.google.com", proxyPort);
 
-        private static long? Probe(string host)
+        private static long? Probe(string host, int? proxyPort)
         {
             long? best = null;
             try
@@ -23,8 +24,9 @@ namespace VoidWire
                 var watch = Stopwatch.StartNew();
                 using (var client = new TcpClient(AddressFamily.InterNetwork))
                 {
-                    if (!client.ConnectAsync(host, 443).Wait(6000)) return null;
+                    if (!client.ConnectAsync(proxyPort == null ? host : "127.0.0.1", proxyPort ?? 443).Wait(6000)) return null;
                     client.ReceiveTimeout = client.SendTimeout = 6000;
+                    if (proxyPort != null && !Connect(client.GetStream(), host)) return null;
                     using (var stream = new SslStream(client.GetStream()))
                     {
                         stream.AuthenticateAsClient(host);
@@ -48,6 +50,21 @@ namespace VoidWire
                 // A first answer still counts if the second request fails.
             }
             return best;
+        }
+
+        // Asks the local proxy for a way to the host.
+        private static bool Connect(NetworkStream stream, string host)
+        {
+            var request = Encoding.ASCII.GetBytes($"CONNECT {host}:443 HTTP/1.1\r\nHost: {host}:443\r\n\r\n");
+            stream.Write(request, 0, request.Length);
+            var answer = new StringBuilder();
+            while (!answer.ToString().EndsWith("\r\n\r\n"))
+            {
+                var next = stream.ReadByte();
+                if (next < 0 || answer.Length > 4096) return false;
+                answer.Append((char)next);
+            }
+            return answer.ToString().Contains(" 200 ");
         }
     }
 }

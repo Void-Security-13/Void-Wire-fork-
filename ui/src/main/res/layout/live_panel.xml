@@ -31,9 +31,16 @@
     </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/live_test"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
+        android:background="?attr/selectableItemBackground"
+        android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:orientation="horizontal">
 
         <LinearLayout
@@ -82,5 +89,15 @@
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="12sp" />
         </LinearLayout>
+    </LinearLayout>
+
+        <TextView
+            android:id="@+id/live_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:paddingTop="4dp"
+            android:textColor="?attr/colorPrimary"
+            android:textSize="12sp" />
     </LinearLayout>
 </com.wireguard.android.widget.CutCardLayout>
