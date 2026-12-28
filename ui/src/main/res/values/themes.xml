@@ -43,7 +43,15 @@
     </style>
 
     <style name="VoidActionMode" parent="Widget.Material3.ActionMode">
-        <item name="background">@drawable/action_bar_background</item>
+        <item name="background">@drawable/action_mode_background</item>
+        <item name="titleTextStyle">@style/VoidActionModeTitle</item>
+    </style>
+
+    <style name="VoidActionModeTitle" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:shadowColor">#FFE50914</item>
+        <item name="android:shadowRadius">12</item>
     </style>
 
     <style name="VoidActionBar" parent="Widget.Material3.ActionBar.Solid">
