@@ -4,6 +4,7 @@
 package com.wireguard.android.util
 
 import android.content.Context
+import android.graphics.Color
 import android.net.VpnService
 import android.os.SystemClock
 import android.util.Log
@@ -32,7 +33,12 @@ object RealDelay {
 
     /** What the list shows beside each config. */
     val results = HashMap<String, String>()
+    val colors = HashMap<String, Int>()
     var onChange: (() -> Unit)? = null
+
+    private val GREEN = Color.parseColor("#3DDC84")
+    private val YELLOW = Color.parseColor("#FFC107")
+    private val RED = Color.parseColor("#FF5252")
 
     fun test(context: Context, name: String) {
         val appContext = context.applicationContext
@@ -76,7 +82,7 @@ object RealDelay {
             manager.setTunnelState(tunnel, Tunnel.State.UP)
             measureInto(context, name)
         } catch (e: Exception) {
-            show(name, context.getString(R.string.delay_no_answer))
+            show(name, context.getString(R.string.delay_no_answer), RED)
             throw e
         } finally {
             if (tunnel.state == Tunnel.State.UP) manager.setTunnelState(tunnel, Tunnel.State.DOWN)
@@ -87,11 +93,13 @@ object RealDelay {
     private suspend fun measureInto(context: Context, name: String) {
         show(name, "…")
         val millis = measure()
-        show(name, if (millis == null) context.getString(R.string.delay_no_answer) else "$millis ms")
+        if (millis == null) show(name, context.getString(R.string.delay_no_answer), RED)
+        else show(name, "$millis ms", if (millis <= 250) GREEN else if (millis <= 600) YELLOW else RED)
     }
 
-    private fun show(name: String, text: String) {
+    private fun show(name: String, text: String, color: Int = Color.LTGRAY) {
         results[name] = text
+        colors[name] = color
         onChange?.invoke()
     }
 

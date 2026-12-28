@@ -191,6 +191,7 @@ class TunnelListFragment : BaseFragment() {
             override fun onConfigureRow(binding: TunnelListItemBinding, item: ObservableTunnel, position: Int) {
                 binding.fragment = this@TunnelListFragment
                 binding.tunnelDelay.text = RealDelay.results[item.name].orEmpty()
+                RealDelay.colors[item.name]?.let { binding.tunnelDelay.setTextColor(it) }
                 binding.root.setOnClickListener {
                     if (actionMode == null) {
                         // Tapping only picks the config; the pencil opens it.
