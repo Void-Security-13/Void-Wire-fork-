@@ -308,4 +308,7 @@
     <string name="delay_no_answer">بی‌پاسخ</string>
     <string name="delay_busy">تست در حال انجام است</string>
     <string name="delay_disconnect_first">برای تست کانفیگ دیگر، اول وی‌پی‌ان را خاموش کن</string>
+    <string name="import_from_clipboard">Import from clipboard (از کلیپ‌بورد)</string>
+    <string name="clipboard_empty">کلیپ‌بورد خالی است</string>
+    <string name="clipboard_unknown">کانفیگ یا لینکی در کلیپ‌بورد نیست</string>
 </resources>

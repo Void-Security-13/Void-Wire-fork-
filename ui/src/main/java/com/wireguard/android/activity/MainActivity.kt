@@ -84,7 +84,7 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
         supportFragmentManager.addOnBackStackChangedListener(this)
         backPressedCallback = onBackPressedDispatcher.addCallback(this) { handleBackPressed() }
         onBackStackChanged()
-        // Menu on the left and "+" on the right in Persian too.
+        // The menu button stays on the left in Persian too.
         window.decorView.post {
             window.decorView.findViewById<View>(androidx.appcompat.R.id.action_bar)?.layoutDirection = View.LAYOUT_DIRECTION_LTR
         }
@@ -152,7 +152,6 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.main_activity, menu)
-        menu.findItem(R.id.menu_add_subscription).isVisible = atList()
         return true
     }
 
@@ -170,11 +169,6 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
             }
             // This menu item is handled by the editor fragment.
             R.id.menu_action_save -> false
-            R.id.menu_add_subscription -> {
-                SubscriptionUi.showAdd(this)
-                true
-            }
-
             else -> super.onOptionsItemSelected(item)
         }
     }

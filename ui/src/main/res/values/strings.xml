@@ -312,4 +312,7 @@
     <string name="delay_no_answer">No answer</string>
     <string name="delay_busy">Already testing</string>
     <string name="delay_disconnect_first">Disconnect first to test another config</string>
+    <string name="import_from_clipboard">Import from clipboard</string>
+    <string name="clipboard_empty">Clipboard is empty</string>
+    <string name="clipboard_unknown">No config or link in the clipboard</string>
 </resources>

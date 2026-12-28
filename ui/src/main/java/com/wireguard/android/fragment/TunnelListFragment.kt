@@ -4,6 +4,7 @@
  */
 package com.wireguard.android.fragment
 
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.Resources
@@ -39,6 +40,9 @@ import com.wireguard.android.updater.SnackbarUpdateShower
 import com.wireguard.android.util.ErrorMessages
 import com.wireguard.android.util.QrCodeFromFileScanner
 import com.wireguard.android.util.SubscriptionManager
+import com.wireguard.android.util.SubscriptionParser
+import com.wireguard.android.util.SubscriptionUi
+import com.wireguard.config.Config
 import com.wireguard.android.util.RealDelay
 import com.wireguard.android.util.TunnelImporter
 import com.wireguard.android.widget.MultiselectableRelativeLayout
@@ -85,6 +89,51 @@ class TunnelListFragment : BaseFragment() {
         }
     }
 
+    /** A subscription link, wireguard:// links or the text of a config file. */
+    private fun importFromClipboard() {
+        val activity = activity ?: return
+        val clipboard = activity.getSystemService(ClipboardManager::class.java)
+        val text = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(activity)?.toString()?.trim().orEmpty()
+        if (text.isEmpty()) {
+            showSnackbar(getString(R.string.clipboard_empty))
+            return
+        }
+        if (text.startsWith("https://") && text.none { it.isWhitespace() }) {
+            try {
+                SubscriptionUi.update(activity, manual = true, only = SubscriptionManager.add(text))
+            } catch (e: IllegalArgumentException) {
+                showSnackbar(e.message.orEmpty())
+            }
+            return
+        }
+        if (text.contains("[Interface]")) {
+            TunnelImporter.importTunnel(parentFragmentManager, text) { showSnackbar(it) }
+            return
+        }
+        val entries = SubscriptionParser.parse(text)
+        if (entries.isEmpty()) {
+            showSnackbar(getString(R.string.clipboard_unknown))
+            return
+        }
+        activity.lifecycleScope.launch {
+            try {
+                val manager = Application.getTunnelManager()
+                val tunnels = manager.getTunnels()
+                // Parse everything first, so one bad link adds nothing.
+                val configs = entries.map { it.remark to Config.parse(it.config.byteInputStream()) }
+                var last = ""
+                for ((remark, config) in configs)
+                    last = manager.create(SubscriptionManager.freeName(remark) { tunnels[it] != null }, config).name
+                showSnackbar(
+                    if (configs.size == 1) getString(R.string.import_success, last)
+                    else resources.getQuantityString(R.plurals.import_total_success, configs.size, configs.size)
+                )
+            } catch (e: Throwable) {
+                showSnackbar(getString(R.string.import_error, ErrorMessages[e]))
+            }
+        }
+    }
+
     private val snackbarUpdateShower = SnackbarUpdateShower(this)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -110,6 +159,10 @@ class TunnelListFragment : BaseFragment() {
                     return@setOnClickListener
                 childFragmentManager.setFragmentResultListener(AddTunnelsSheet.REQUEST_KEY_NEW_TUNNEL, viewLifecycleOwner) { _, bundle ->
                     when (bundle.getString(AddTunnelsSheet.REQUEST_METHOD)) {
+                        AddTunnelsSheet.REQUEST_SUBSCRIPTION -> SubscriptionUi.showAdd(requireActivity())
+
+                        AddTunnelsSheet.REQUEST_CLIPBOARD -> importFromClipboard()
+
                         AddTunnelsSheet.REQUEST_CREATE -> {
                             startActivity(Intent(requireActivity(), TunnelCreatorActivity::class.java))
                         }
