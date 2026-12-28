@@ -1,40 +1,22 @@
-# Android GUI for [WireGuard](https://www.wireguard.com/)
+# Void Wire
 
-**[Download from the Play Store](https://play.google.com/store/apps/details?id=com.wireguard.android)**
+<p align="center"><img src="https://raw.githubusercontent.com/Void-Security-13/Void-Wire-fork-/void-wire/windows/dragon.png" width="120" alt="Void Wire"></p>
 
-This is an Android GUI for [WireGuard](https://www.wireguard.com/). It [opportunistically uses the kernel implementation](https://git.zx2c4.com/android_kernel_wireguard/about/), and falls back to using the non-root [userspace implementation](https://git.zx2c4.com/wireguard-go/about/).
+## دانلود / Download
 
-## Building
+| Android | Windows 10/11 (64-bit) |
+|:---:|:---:|
+| [**VoidWire.apk**](https://github.com/Void-Security-13/Void-Wire-fork-/releases/latest/download/VoidWire.apk) | [**VoidWireWindows.zip**](https://github.com/Void-Security-13/Void-Wire-fork-/releases/latest/download/VoidWireWindows.zip) |
 
-```
-$ git clone --recurse-submodules https://git.zx2c4.com/wireguard-android
-$ cd wireguard-android
-$ ./gradlew assembleRelease
-```
+**اندروید:** فایل APK را نصب کن.
 
-macOS users may need [flock(1)](https://github.com/discoteq/flock).
+**ویندوز:** فایل zip را کامل باز کن و `VoidWire.exe` را اجرا کن. اگر SmartScreen هشدار داد: More info و بعد Run anyway.
 
-## Embedding
+**وصل شدن:** دکمه افزودن (+) را بزن و لینک یا کانفیگ را از کلیپ‌بورد یا فایل وارد کن، بعد روشنش کن.
 
-The tunnel library is [on Maven Central](https://search.maven.org/artifact/com.wireguard.android/tunnel), alongside [extensive class library documentation](https://javadoc.io/doc/com.wireguard.android/tunnel).
+Telegram: [@VoidSecurity13](https://t.me/VoidSecurity13)
 
-```
-implementation 'com.wireguard.android:tunnel:$wireguardTunnelVersion'
-```
+---
 
-The library makes use of Java 8 features, so be sure to support those in your gradle configuration with [desugaring](https://developer.android.com/studio/write/java8-support#library-desugaring):
-
-```
-compileOptions {
-    sourceCompatibility JavaVersion.VERSION_17
-    targetCompatibility JavaVersion.VERSION_17
-    coreLibraryDesugaringEnabled = true
-}
-dependencies {
-    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.0.3"
-}
-```
-
-## Translating
-
-Please help us translate the app into several languages on [our translation platform](https://crowdin.com/project/WireGuard).
+Built on [WireGuard](https://www.wireguard.com/)'s Android app (Apache-2.0) and Windows libraries (MIT).
+WireGuard is a registered trademark of Jason A. Donenfeld.
