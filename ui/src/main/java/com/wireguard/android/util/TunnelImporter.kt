@@ -33,7 +33,6 @@ object TunnelImporter {
         val futureTunnels = ArrayList<Deferred<ObservableTunnel>>()
         val throwables = ArrayList<Throwable>()
         var link: String? = null
-        var fromSingleFile = false
         try {
             val columns = arrayOf(OpenableColumns.DISPLAY_NAME)
             var name = ""
@@ -96,7 +95,6 @@ object TunnelImporter {
                 futureTunnels.add(async(SupervisorJob()) { Application.getTunnelManager().create(name, config) })
                 // A comment such as "# Subscription = https://..." tells where the volume and days come from.
                 link = subscriptionComment.find(text)?.groupValues?.get(1)
-                fromSingleFile = true
             }
 
             if (futureTunnels.isEmpty()) {
@@ -122,9 +120,6 @@ object TunnelImporter {
                     val url = SubscriptionManager.add(found)
                     SubscriptionManager.attach(url, tunnels.first().name)
                     SubscriptionUi.update(context, manual = true, only = url)
-                } else if (fromSingleFile && tunnels.size == 1) {
-                    // A file says nothing about volume or days: offer to add the link that does.
-                    SubscriptionManager.requestLink(tunnels.first().name)
                 }
             }
         } catch (e: Throwable) {

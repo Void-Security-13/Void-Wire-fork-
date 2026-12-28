@@ -43,6 +43,12 @@ jobs:
           api-level: 34
           arch: x86_64
           script: sh ci/smoke.sh ui/build/outputs/apk/release/ui-release.apk
+      - uses: actions/upload-artifact@v4
+        if: always() && env.KEYSTORE_BASE64 != ''
+        with:
+          name: screenshots
+          path: shots
+          if-no-files-found: ignore
       - name: Publish the signed release
         if: env.KEYSTORE_BASE64 != '' && github.ref == 'refs/heads/void-wire'
         env:

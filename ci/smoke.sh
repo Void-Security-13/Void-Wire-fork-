@@ -12,5 +12,19 @@ for round in 1 2; do
     adb logcat -d | grep -A40 'FATAL EXCEPTION' | head -80
     exit 1
   fi
+  if [ "$round" = 2 ]; then
+    # Open the menu and keep pictures of both screens to look at.
+    mkdir -p shots
+    adb exec-out screencap -p > shots/main.png
+    density=$(adb shell wm density | tail -1 | tr -dc '0-9')
+    adb shell input tap $((28 * density / 160)) $((52 * density / 160))
+    sleep 5
+    adb exec-out screencap -p > shots/menu.png
+    if adb logcat -d | grep -q 'FATAL EXCEPTION'; then
+      echo "::error::The menu crashed"
+      adb logcat -d | grep -A40 'FATAL EXCEPTION' | head -80
+      exit 1
+    fi
+  fi
   adb shell am force-stop com.voidwire.app
 done

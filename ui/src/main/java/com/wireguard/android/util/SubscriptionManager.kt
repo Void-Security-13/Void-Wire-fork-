@@ -189,16 +189,6 @@ object SubscriptionManager {
         store(entries().filterNot { it.getString("url") == url && !it.has("updated") && owned(it).isEmpty() })
     }
 
-    private var linkRequest: String? = null
-
-    /** Asks the screen to offer a link for [tunnel], just imported from a file. */
-    fun requestLink(tunnel: String) {
-        if (ownerOf(tunnel) != null) return
-        linkRequest = tunnel
-        choose(tunnel)
-    }
-
-    fun takeLinkRequest(): String? = linkRequest.also { linkRequest = null }
 
     // Tunnel traffic seen on this phone, so the figures move between two panel reports.
     private val pending = HashMap<String, Long>()

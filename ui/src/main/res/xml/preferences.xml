@@ -7,6 +7,15 @@
     <com.wireguard.android.preference.VersionPreference
         android:icon="@mipmap/ic_launcher"
         android:key="version" />
+    <Preference
+        android:key="language"
+        android:singleLineTitle="false"
+        android:summary="@string/language_switch"
+        android:title="@string/settings_language" />
+    <Preference
+        android:key="app_update"
+        android:singleLineTitle="false"
+        android:title="@string/app_update_check" />
     <CheckBoxPreference
         android:defaultValue="false"
         android:key="restore_on_boot"

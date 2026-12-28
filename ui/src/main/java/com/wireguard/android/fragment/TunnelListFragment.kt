@@ -39,7 +39,7 @@ import com.wireguard.android.updater.SnackbarUpdateShower
 import com.wireguard.android.util.ErrorMessages
 import com.wireguard.android.util.QrCodeFromFileScanner
 import com.wireguard.android.util.SubscriptionManager
-import com.wireguard.android.util.SubscriptionUi
+import com.wireguard.android.util.RealDelay
 import com.wireguard.android.util.TunnelImporter
 import com.wireguard.android.widget.MultiselectableRelativeLayout
 import kotlinx.coroutines.SupervisorJob
@@ -110,8 +110,6 @@ class TunnelListFragment : BaseFragment() {
                     return@setOnClickListener
                 childFragmentManager.setFragmentResultListener(AddTunnelsSheet.REQUEST_KEY_NEW_TUNNEL, viewLifecycleOwner) { _, bundle ->
                     when (bundle.getString(AddTunnelsSheet.REQUEST_METHOD)) {
-                        AddTunnelsSheet.REQUEST_SUBSCRIPTION -> SubscriptionUi.showAdd(requireActivity())
-
                         AddTunnelsSheet.REQUEST_CREATE -> {
                             startActivity(Intent(requireActivity(), TunnelCreatorActivity::class.java))
                         }
@@ -161,11 +159,13 @@ class TunnelListFragment : BaseFragment() {
     override fun onStart() {
         super.onStart()
         SubscriptionManager.observe(chosenListener, true)
+        RealDelay.onChange = { binding?.tunnelList?.adapter?.notifyDataSetChanged() }
         binding?.tunnelList?.adapter?.notifyDataSetChanged()
     }
 
     override fun onStop() {
         SubscriptionManager.observe(chosenListener, false)
+        RealDelay.onChange = null
         super.onStop()
     }
 
@@ -190,6 +190,7 @@ class TunnelListFragment : BaseFragment() {
         binding!!.rowConfigurationHandler = object : RowConfigurationHandler<TunnelListItemBinding, ObservableTunnel> {
             override fun onConfigureRow(binding: TunnelListItemBinding, item: ObservableTunnel, position: Int) {
                 binding.fragment = this@TunnelListFragment
+                binding.tunnelDelay.text = RealDelay.results[item.name].orEmpty()
                 binding.root.setOnClickListener {
                     if (actionMode == null) {
                         // Tapping only picks the config; the pencil opens it.

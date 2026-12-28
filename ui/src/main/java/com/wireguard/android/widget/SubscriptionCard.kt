@@ -91,7 +91,6 @@ class SubscriptionCard(context: Context, attrs: AttributeSet?) : FrameLayout(con
         val data = findViewById<TextView>(R.id.sub_data)
         val days = findViewById<TextView>(R.id.sub_days)
         val bar = findViewById<UsageRingView>(R.id.sub_ring)
-        if (isAttachedToWindow) SubscriptionManager.takeLinkRequest()?.let { SubscriptionUi.showAdd(context, it) }
         val consumed = findViewById<TextView>(R.id.sub_used)
         if (current == null || usage == null) {
             consumed.text = context.getString(

@@ -293,11 +293,10 @@
     <string name="app_update_downloading">در حال دانلود آپدیت</string>
     <string name="import_file_title">این کانفیگ وارد شود؟</string>
     <string name="import_file_confirm">وارد کن</string>
-    <string name="subscription_none_for_config">＋ افزودن لینک اشتراک این کانفیگ</string>
+    <string name="subscription_none_for_config">اطلاعات حجم و روز برای این کانفیگ نیست</string>
     <string name="subscription_add_for">لینک اشتراک %s</string>
     <string name="subscription_tap_to_add">＋ افزودن اشتراک</string>
     <string name="subscription_no_figures">هنوز اطلاعاتی دریافت نشده</string>
-    <string name="subscription_menu_update">آپدیت کانفیگ‌ها</string>
     <string name="control_channel">کنترل وی‌پی‌ان</string>
     <string name="control_connected">متصل</string>
     <string name="control_disconnected">قطع</string>
@@ -305,4 +304,9 @@
     <string name="control_stop">خاموش</string>
     <string name="control_exit">خروج</string>
     <string name="control_open_first">اول برنامه را باز کن و یک بار وصل شو</string>
+    <string name="settings_language">زبان</string>
+    <string name="menu_real_delay">پینگ واقعی (Real delay)</string>
+    <string name="delay_no_answer">بی‌پاسخ</string>
+    <string name="delay_busy">تست در حال انجام است</string>
+    <string name="delay_testing_all">کانفیگ‌ها یکی‌یکی تست می‌شوند و بعد وی‌پی‌ان خاموش می‌شود.</string>
 </resources>

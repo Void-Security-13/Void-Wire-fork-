@@ -16,9 +16,7 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.addCallback
 import androidx.appcompat.app.ActionBar
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.IntentCompat
-import androidx.core.os.LocaleListCompat
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.FragmentTransaction
 import androidx.fragment.app.commit
@@ -31,6 +29,7 @@ import com.wireguard.android.model.ObservableTunnel
 import com.wireguard.android.util.AppUpdate
 import com.wireguard.android.util.SubscriptionManager
 import com.wireguard.android.util.SubscriptionUi
+import com.wireguard.android.util.SideMenu
 import com.wireguard.android.util.TunnelImporter
 import com.wireguard.android.util.UsageAlerts
 import com.wireguard.android.util.VpnNotification
@@ -65,11 +64,14 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
     override fun onBackStackChanged() {
         val backStackEntries = supportFragmentManager.backStackEntryCount
         backPressedCallback?.isEnabled = backStackEntries >= 1
-        if (actionBar == null) return
-        // Do not show the home menu when the two-pane layout is at the detail view (see above).
-        val minBackStackEntries = if (isTwoPaneLayout) 2 else 1
-        actionBar!!.setDisplayHomeAsUpEnabled(backStackEntries >= minBackStackEntries)
+        val bar = actionBar ?: return
+        bar.setDisplayHomeAsUpEnabled(true)
+        if (atList()) bar.setHomeAsUpIndicator(R.drawable.ic_menu_lines) else bar.setHomeAsUpIndicator(0)
+        invalidateOptionsMenu()
     }
+
+    // The two-pane layout keeps one detail entry open while still showing the list.
+    private fun atList() = supportFragmentManager.backStackEntryCount < if (isTwoPaneLayout) 2 else 1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,6 +84,10 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
         supportFragmentManager.addOnBackStackChangedListener(this)
         backPressedCallback = onBackPressedDispatcher.addCallback(this) { handleBackPressed() }
         onBackStackChanged()
+        // Menu on the left and "+" on the right in Persian too.
+        window.decorView.post {
+            window.decorView.findViewById<View>(androidx.appcompat.R.id.action_bar)?.layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
         // Not again after rotation or when reopened from the recent apps list.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0)
             offerImport(intent)
@@ -146,14 +152,15 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.main_activity, menu)
+        menu.findItem(R.id.menu_add_subscription).isVisible = atList()
         return true
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             android.R.id.home -> {
-                // The back arrow in the action bar should act the same as the back button.
-                onBackPressedDispatcher.onBackPressed()
+                // At the list this is the menu; elsewhere it acts like the back button.
+                if (atList()) SideMenu.show(this) else onBackPressedDispatcher.onBackPressed()
                 true
             }
 
@@ -163,30 +170,8 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
             }
             // This menu item is handled by the editor fragment.
             R.id.menu_action_save -> false
-            R.id.menu_update -> {
-                if (SubscriptionManager.list().isEmpty()) SubscriptionUi.showAdd(this)
-                else SubscriptionUi.update(this, manual = true)
-                true
-            }
-
-            R.id.menu_subscription -> {
-                SubscriptionUi.showDialog(this)
-                true
-            }
-
-            R.id.menu_app_update -> {
-                AppUpdate.check(this, manual = true)
-                true
-            }
-
-            R.id.menu_language -> {
-                val persian = resources.configuration.locales[0].language == "fa"
-                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(if (persian) "en" else "fa-IR"))
-                true
-            }
-
-            R.id.menu_settings -> {
-                startActivity(Intent(this, SettingsActivity::class.java))
+            R.id.menu_add_subscription -> {
+                SubscriptionUi.showAdd(this)
                 true
             }
 

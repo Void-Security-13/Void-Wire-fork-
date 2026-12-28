@@ -297,11 +297,10 @@
     <string name="app_update_downloading">Downloading update</string>
     <string name="import_file_title">Import this config?</string>
     <string name="import_file_confirm">Import</string>
-    <string name="subscription_none_for_config">＋ Add this config\'s subscription link</string>
+    <string name="subscription_none_for_config">No data or days for this config</string>
     <string name="subscription_add_for">Subscription link for %s</string>
     <string name="subscription_tap_to_add">＋ Add subscription</string>
     <string name="subscription_no_figures">No figures yet</string>
-    <string name="subscription_menu_update">Update configs</string>
     <string name="control_channel">VPN control</string>
     <string name="control_connected">Connected</string>
     <string name="control_disconnected">Disconnected</string>
@@ -309,4 +308,9 @@
     <string name="control_stop">Stop</string>
     <string name="control_exit">Exit</string>
     <string name="control_open_first">Open the app and connect once first</string>
+    <string name="settings_language">Language</string>
+    <string name="menu_real_delay">Real delay (ping)</string>
+    <string name="delay_no_answer">No answer</string>
+    <string name="delay_busy">Already testing</string>
+    <string name="delay_testing_all">Testing each config. The VPN switches off again afterwards.</string>
 </resources>

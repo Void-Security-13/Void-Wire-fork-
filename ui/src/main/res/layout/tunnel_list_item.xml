@@ -48,12 +48,22 @@
             android:layout_height="wrap_content"
             android:layout_alignParentStart="true"
             android:layout_centerVertical="true"
-            android:layout_toStartOf="@+id/tunnel_edit"
+            android:layout_toStartOf="@+id/tunnel_delay"
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@{key}"
             android:textAppearance="?attr/textAppearanceBodyLarge"
             tools:text="@sample/interface_names.json/names/names/name" />
+
+        <TextView
+            android:id="@+id/tunnel_delay"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_centerVertical="true"
+            android:layout_marginHorizontal="4dp"
+            android:layout_toStartOf="@+id/tunnel_edit"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:textColor="?attr/colorSecondary" />
 
         <ImageButton
             android:id="@+id/tunnel_edit"
