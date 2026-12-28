@@ -58,7 +58,9 @@ object AppUpdate {
             connection.readTimeout = 10000
             val release = JSONObject(connection.inputStream.bufferedReader().readText())
             val code = release.getString("tag_name").removePrefix("build-").toInt()
-            return code to release.getJSONArray("assets").getJSONObject(0).getString("browser_download_url")
+            val assets = release.getJSONArray("assets")
+            val apk = (0 until assets.length()).map { assets.getJSONObject(it) }.first { it.getString("name").endsWith(".apk") }
+            return code to apk.getString("browser_download_url")
         } finally {
             connection.disconnect()
         }
