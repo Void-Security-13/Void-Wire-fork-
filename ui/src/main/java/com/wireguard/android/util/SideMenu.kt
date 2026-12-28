@@ -74,7 +74,6 @@ object SideMenu {
         panel.addView(text(activity.getString(R.string.app_name), 22f), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         panel.addView(line(), LinearLayout.LayoutParams(MATCH_PARENT, dp(2)).apply { setMargins(0, dp(16), 0, dp(8)) })
         item(R.string.subscription_title) { SubscriptionUi.showDialog(activity) }
-        item(R.string.menu_real_delay) { RealDelay.test(activity) }
         item(R.string.settings) { activity.startActivity(Intent(activity, SettingsActivity::class.java)) }
 
         val root = FrameLayout(activity).apply {

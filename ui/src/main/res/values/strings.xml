@@ -309,8 +309,7 @@
     <string name="control_exit">Exit</string>
     <string name="control_open_first">Open the app and connect once first</string>
     <string name="settings_language">Language</string>
-    <string name="menu_real_delay">Real delay (ping)</string>
     <string name="delay_no_answer">No answer</string>
     <string name="delay_busy">Already testing</string>
-    <string name="delay_testing_all">Testing each config. The VPN switches off again afterwards.</string>
+    <string name="delay_disconnect_first">Disconnect first to test another config</string>
 </resources>

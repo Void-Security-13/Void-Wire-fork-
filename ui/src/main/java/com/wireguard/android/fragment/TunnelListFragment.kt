@@ -199,6 +199,9 @@ class TunnelListFragment : BaseFragment() {
                         actionModeListener.toggleItemChecked(position)
                     }
                 }
+                binding.tunnelPing.setOnClickListener {
+                    if (actionMode == null) context?.let { RealDelay.test(it, item.name) }
+                }
                 binding.tunnelEdit.setOnClickListener {
                     if (actionMode == null) {
                         (activity as? MainActivity)?.editTunnel(item)

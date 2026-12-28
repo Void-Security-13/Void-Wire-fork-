@@ -305,8 +305,7 @@
     <string name="control_exit">خروج</string>
     <string name="control_open_first">اول برنامه را باز کن و یک بار وصل شو</string>
     <string name="settings_language">زبان</string>
-    <string name="menu_real_delay">پینگ واقعی (Real delay)</string>
     <string name="delay_no_answer">بی‌پاسخ</string>
     <string name="delay_busy">تست در حال انجام است</string>
-    <string name="delay_testing_all">کانفیگ‌ها یکی‌یکی تست می‌شوند و بعد وی‌پی‌ان خاموش می‌شود.</string>
+    <string name="delay_disconnect_first">برای تست کانفیگ دیگر، اول وی‌پی‌ان را خاموش کن</string>
 </resources>

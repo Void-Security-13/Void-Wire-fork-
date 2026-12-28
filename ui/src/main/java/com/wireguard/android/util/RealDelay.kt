@@ -21,8 +21,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Times a small web request through the tunnel. WireGuard runs one tunnel at a time: while
- * connected only that config is measured, so traffic never leaves the VPN for a test.
+ * Times a small web request through a config's tunnel. WireGuard runs one tunnel at a time, so
+ * another config is not tested while connected: switching would take traffic off the VPN.
  */
 object RealDelay {
     private const val PROBE = "https://www.gstatic.com/generate_204"
@@ -32,7 +32,7 @@ object RealDelay {
     val results = HashMap<String, String>()
     var onChange: (() -> Unit)? = null
 
-    fun test(context: Context) {
+    fun test(context: Context, name: String) {
         val appContext = context.applicationContext
         if (running) {
             Toast.makeText(appContext, R.string.delay_busy, Toast.LENGTH_SHORT).show()
@@ -41,7 +41,7 @@ object RealDelay {
         running = true
         applicationScope.launch {
             try {
-                run(appContext)
+                run(appContext, name)
             } catch (e: Throwable) {
                 Log.e("VoidWire/RealDelay", "Test failed: ${e.javaClass.simpleName}")
                 Toast.makeText(appContext, ErrorMessages[e], Toast.LENGTH_LONG).show()
@@ -51,36 +51,33 @@ object RealDelay {
         }
     }
 
-    private suspend fun run(context: Context) {
+    private suspend fun run(context: Context, name: String) {
         val manager = Application.getTunnelManager()
-        val tunnels = manager.getTunnels().toList()
-        results.clear()
-        val connected = tunnels.firstOrNull { it.state == Tunnel.State.UP }
-        if (connected != null) {
-            measureInto(context, connected.name)
+        val tunnels = manager.getTunnels()
+        val tunnel = tunnels[name] ?: return
+        if (tunnel.state == Tunnel.State.UP) {
+            measureInto(context, name)
             return
         }
-        if (tunnels.isEmpty()) return
+        if (tunnels.toList().any { it.state == Tunnel.State.UP }) {
+            Toast.makeText(context, R.string.delay_disconnect_first, Toast.LENGTH_LONG).show()
+            return
+        }
         if (Application.getBackend() is GoBackend && VpnService.prepare(context) != null) {
             Toast.makeText(context, R.string.control_open_first, Toast.LENGTH_LONG).show()
             return
         }
-        Toast.makeText(context, R.string.delay_testing_all, Toast.LENGTH_LONG).show()
+        // Connect just for the test, then put everything back.
         val chosen = SubscriptionManager.chosen()
+        show(name, "…")
         try {
-            for (tunnel in tunnels) {
-                // The user connected something meanwhile: leave it alone.
-                if (manager.getTunnels().toList().any { it.state == Tunnel.State.UP }) break
-                try {
-                    manager.setTunnelState(tunnel, Tunnel.State.UP)
-                    measureInto(context, tunnel.name)
-                } catch (e: Exception) {
-                    show(tunnel.name, context.getString(R.string.delay_no_answer))
-                } finally {
-                    if (tunnel.state == Tunnel.State.UP) manager.setTunnelState(tunnel, Tunnel.State.DOWN)
-                }
-            }
+            manager.setTunnelState(tunnel, Tunnel.State.UP)
+            measureInto(context, name)
+        } catch (e: Exception) {
+            show(name, context.getString(R.string.delay_no_answer))
+            throw e
         } finally {
+            if (tunnel.state == Tunnel.State.UP) manager.setTunnelState(tunnel, Tunnel.State.DOWN)
             chosen?.let { SubscriptionManager.choose(it) }
         }
     }
