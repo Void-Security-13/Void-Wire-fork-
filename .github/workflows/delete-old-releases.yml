@@ -1,0 +1,21 @@
+name: Delete old releases
+# Runs only when started by hand. Keeps the latest release, deletes the others and their tags.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      R: ${{ github.repository }}
+    steps:
+      - run: |
+          set -euo pipefail
+          keep=$(gh release view -R "$R" --json tagName -q .tagName)
+          echo "Keeping $keep"
+          gh release list -R "$R" -L 100 --json tagName -q '.[].tagName' | grep -vxF "$keep" | while read -r tag; do
+            gh release delete "$tag" -R "$R" --cleanup-tag -y
+            echo "Deleted $tag"
+          done
