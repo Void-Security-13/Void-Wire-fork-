@@ -11,20 +11,6 @@
     android:paddingTop="@dimen/bottom_sheet_top_padding">
 
     <com.google.android.material.button.MaterialButton
-        android:id="@+id/add_subscription"
-        style="@style/Widget.Material3.Button.TextButton.Icon"
-        android:layout_width="match_parent"
-        android:layout_height="@dimen/bottom_sheet_item_height"
-        android:layout_marginHorizontal="@dimen/normal_margin"
-        android:text="@string/subscription_add"
-        android:textAlignment="viewStart"
-        android:textColor="?attr/colorOnSurface"
-        app:icon="@drawable/ic_action_add_white"
-        app:iconPadding="@dimen/bottom_sheet_icon_padding"
-        app:iconTint="?attr/colorSecondary"
-        app:rippleColor="?attr/colorSecondary" />
-
-    <com.google.android.material.button.MaterialButton
         android:id="@+id/import_clipboard"
         style="@style/Widget.Material3.Button.TextButton.Icon"
         android:layout_width="match_parent"
@@ -34,6 +20,20 @@
         android:textAlignment="viewStart"
         android:textColor="?attr/colorOnSurface"
         app:icon="@drawable/ic_action_paste"
+        app:iconPadding="@dimen/bottom_sheet_icon_padding"
+        app:iconTint="?attr/colorSecondary"
+        app:rippleColor="?attr/colorSecondary" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/add_subscription"
+        style="@style/Widget.Material3.Button.TextButton.Icon"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/bottom_sheet_item_height"
+        android:layout_marginHorizontal="@dimen/normal_margin"
+        android:text="@string/subscription_add"
+        android:textAlignment="viewStart"
+        android:textColor="?attr/colorOnSurface"
+        app:icon="@drawable/ic_action_add_white"
         app:iconPadding="@dimen/bottom_sheet_icon_padding"
         app:iconTint="?attr/colorSecondary"
         app:rippleColor="?attr/colorSecondary" />
