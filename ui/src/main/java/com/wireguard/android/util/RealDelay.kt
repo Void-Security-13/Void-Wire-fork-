@@ -20,13 +20,14 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
 
 /**
  * Times a round trip through a config's tunnel. WireGuard runs one tunnel at a time, so
  * another config is not tested while connected: switching would take traffic off the VPN.
  */
 object RealDelay {
-    private const val PROBE_HOST = "www.gstatic.com"
     private var running = false
 
     /** What the list shows beside each config. */
@@ -94,22 +95,40 @@ object RealDelay {
         onChange?.invoke()
     }
 
-    // One round trip, as speed tests count it: the time to open a TCP connection. The first
-    // one pays for the WireGuard handshake; the second one is timed.
+    // v2rayNG's "real delay": request generate_204 twice over one kept-alive connection and
+    // show the faster. The second needs no new handshake, so it is close to one round trip.
     private suspend fun measure(): Long? {
         delay(300)
         return withContext(Dispatchers.IO) {
-            try {
-                val address = InetSocketAddress(InetAddress.getByName(PROBE_HOST), 443)
-                connect(address)
-                val start = SystemClock.elapsedRealtime()
-                connect(address)
-                SystemClock.elapsedRealtime() - start
-            } catch (e: IOException) {
-                null
-            }
+            probe("www.gstatic.com") ?: probe("www.google.com")
         }
     }
 
-    private fun connect(address: InetSocketAddress) = Socket().use { it.connect(address, 5000) }
+    private fun probe(host: String): Long? {
+        var best: Long? = null
+        try {
+            var start = SystemClock.elapsedRealtime()
+            Socket().use { plain ->
+                plain.connect(InetSocketAddress(InetAddress.getByName(host), 443), 6000)
+                plain.soTimeout = 6000
+                val socket = (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(plain, host, 443, true) as SSLSocket
+                socket.sslParameters = socket.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+                socket.startHandshake()
+                val input = socket.inputStream.bufferedReader(Charsets.ISO_8859_1)
+                repeat(2) {
+                    socket.outputStream.write("GET /generate_204 HTTP/1.1\r\nHost: $host\r\n\r\n".toByteArray())
+                    socket.outputStream.flush()
+                    val status = input.readLine() ?: throw IOException("Closed")
+                    if (status.split(' ').getOrNull(1) != "204") throw IOException(status)
+                    while (!input.readLine().isNullOrEmpty()) Unit
+                    val now = SystemClock.elapsedRealtime()
+                    best = minOf(best ?: Long.MAX_VALUE, now - start)
+                    start = now
+                }
+            }
+        } catch (e: IOException) {
+            // A first answer still counts if the second request fails.
+        }
+        return best
+    }
 }
