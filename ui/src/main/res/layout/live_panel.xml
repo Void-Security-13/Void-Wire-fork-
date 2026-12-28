@@ -100,4 +100,11 @@
             android:textColor="?attr/colorPrimary"
             android:textSize="12sp" />
     </LinearLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/live_best"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:textSize="13sp" />
 </com.wireguard.android.widget.CutCardLayout>

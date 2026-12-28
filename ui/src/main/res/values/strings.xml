@@ -286,6 +286,15 @@
     <string name="live_disconnected">● Disconnected</string>
     <string name="live_download">↓ Download speed</string>
     <string name="live_upload">↑ Upload speed</string>
+    <string name="best_route">Best route</string>
+    <string name="best_route_button">⚡ Find the best route and connect</string>
+    <string name="best_testing">Testing: %1$s…</string>
+    <string name="best_direct">Direct (no VPN)</string>
+    <string name="best_figures">Ping %1$d ms · jitter %2$d ms · lost %3$d of %4$d</string>
+    <string name="best_none">No route answered.</string>
+    <string name="best_is_direct">The direct way is best, so the VPN was not connected. To open blocked sites, connect a config yourself.</string>
+    <string name="best_connected">Connected to the best route: %1$s</string>
+    <string name="best_no_config">Add a config first</string>
     <string name="speed_tap">⚡ Tap to test tunnel speed (uses up to 14 MB)</string>
     <string name="speed_testing_download">Testing download…</string>
     <string name="speed_testing_upload">Testing upload…</string>

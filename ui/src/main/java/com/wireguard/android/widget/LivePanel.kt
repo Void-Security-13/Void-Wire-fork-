@@ -10,12 +10,15 @@ import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.Toast
 import android.widget.TextView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.core.content.ContextCompat
 import com.wireguard.android.Application
 import com.wireguard.android.R
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.android.model.ObservableTunnel
+import com.wireguard.android.util.RealDelay
 import com.wireguard.android.util.SubscriptionManager
 import com.wireguard.android.util.SpeedTest
 import com.wireguard.android.util.applicationScope
@@ -39,6 +42,10 @@ class LivePanel(context: Context, attrs: AttributeSet?) : FrameLayout(context, a
         show(R.string.live_disconnected, R.color.live_off, "")
         clearResult()
         findViewById<View>(R.id.live_test).setOnClickListener { runTest() }
+        findViewById<View>(R.id.live_best).setOnClickListener {
+            RealDelay.bestRoute(context, ::showRoutes)
+            showBest()
+        }
     }
 
     override fun onAttachedToWindow() {
@@ -57,7 +64,30 @@ class LivePanel(context: Context, attrs: AttributeSet?) : FrameLayout(context, a
         super.onDetachedFromWindow()
     }
 
+    private fun showRoutes(report: String) {
+        // The screen may have been closed while the test ran.
+        if (!isAttachedToWindow) {
+            Toast.makeText(context.applicationContext, report, Toast.LENGTH_LONG).show()
+            return
+        }
+        showBest()
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.best_route)
+            .setMessage(report)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    private fun showBest() {
+        findViewById<TextView>(R.id.live_best).apply {
+            val progress = RealDelay.progress
+            text = progress ?: context.getString(R.string.best_route_button)
+            isEnabled = progress == null
+        }
+    }
+
     private suspend fun tick() {
+        showBest()
         try {
             val manager = Application.getTunnelManager()
             val tunnel: ObservableTunnel? = manager.getTunnels().firstOrNull { it.state == Tunnel.State.UP }
@@ -104,7 +134,7 @@ class LivePanel(context: Context, attrs: AttributeSet?) : FrameLayout(context, a
     }
 
     private fun runTest() {
-        if (test?.isActive == true) return
+        if (test?.isActive == true || RealDelay.progress != null) return
         test = applicationScope.launch {
             val running = coroutineContext[Job]
             try {
