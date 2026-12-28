@@ -77,7 +77,7 @@
             android:paddingHorizontal="8dp"
             android:text="Ping"
             android:textAppearance="?attr/textAppearanceLabelLarge"
-            android:textColor="?attr/colorPrimary" />
+            android:textColor="?attr/colorOnSurface" />
 
         <ImageButton
             android:id="@+id/tunnel_edit"
@@ -89,7 +89,7 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/edit"
             android:src="@drawable/ic_action_edit"
-            app:tint="?attr/colorPrimary" />
+            app:tint="?attr/colorOnSurface" />
 
         <com.wireguard.android.widget.ToggleSwitch
             android:id="@+id/tunnel_switch"

@@ -78,8 +78,23 @@ class SubscriptionCard(context: Context, attrs: AttributeSet?) : FrameLayout(con
         super.onDetachedFromWindow()
     }
 
+    private var shownUrl: String? = null
+
+    // A short flash, so moving to another subscription is noticed.
+    private fun flash() {
+        animate().cancel()
+        alpha = 0.15f
+        scaleX = 0.93f
+        scaleY = 0.93f
+        animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(350).start()
+    }
+
     private fun refresh() {
         val current = SubscriptionManager.current()
+        if (current != null) {
+            if (shownUrl != null && shownUrl != current.url) flash()
+            shownUrl = current.url
+        }
         val orphan = SubscriptionManager.chosenWithoutSubscription()
         val usage = if (orphan) null else current?.usage
         val all = SubscriptionManager.list()
