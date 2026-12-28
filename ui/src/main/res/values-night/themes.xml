@@ -36,7 +36,14 @@
         <item name="colorSurfaceContainerHigh">#1A1416</item>
         <item name="colorSurfaceContainerHighest">#22191B</item>
         <item name="actionBarStyle">@style/VoidActionBar</item>
+        <!-- The bar shown while configs are selected looks like the title bar. -->
+        <item name="actionModeStyle">@style/VoidActionMode</item>
+        <item name="actionModeCloseDrawable">@drawable/ic_mode_close</item>
         <item name="android:statusBarColor">#2A1013</item>
+    </style>
+
+    <style name="VoidActionMode" parent="Widget.Material3.ActionMode">
+        <item name="background">@drawable/action_bar_background</item>
     </style>
 
     <style name="VoidActionBar" parent="Widget.Material3.ActionBar.Solid">
