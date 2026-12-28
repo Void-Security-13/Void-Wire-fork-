@@ -17,15 +17,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
 
 /**
- * Times a small web request through a config's tunnel. WireGuard runs one tunnel at a time, so
+ * Times a round trip through a config's tunnel. WireGuard runs one tunnel at a time, so
  * another config is not tested while connected: switching would take traffic off the VPN.
  */
 object RealDelay {
-    private const val PROBE = "https://www.gstatic.com/generate_204"
+    private const val PROBE_HOST = "www.gstatic.com"
     private var running = false
 
     /** What the list shows beside each config. */
@@ -93,14 +94,16 @@ object RealDelay {
         onChange?.invoke()
     }
 
-    // The first request pays for the handshake and name lookup; the second one is timed.
+    // One round trip, as speed tests count it: the time to open a TCP connection. The first
+    // one pays for the WireGuard handshake; the second one is timed.
     private suspend fun measure(): Long? {
         delay(300)
         return withContext(Dispatchers.IO) {
             try {
-                request()
+                val address = InetSocketAddress(InetAddress.getByName(PROBE_HOST), 443)
+                connect(address)
                 val start = SystemClock.elapsedRealtime()
-                request()
+                connect(address)
                 SystemClock.elapsedRealtime() - start
             } catch (e: IOException) {
                 null
@@ -108,16 +111,5 @@ object RealDelay {
         }
     }
 
-    private fun request() {
-        val connection = URL(PROBE).openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = 5000
-            connection.readTimeout = 5000
-            connection.useCaches = false
-            connection.setRequestProperty("Connection", "close")
-            if (connection.responseCode != HttpURLConnection.HTTP_NO_CONTENT) throw IOException("HTTP ${connection.responseCode}")
-        } finally {
-            connection.disconnect()
-        }
-    }
+    private fun connect(address: InetSocketAddress) = Socket().use { it.connect(address, 5000) }
 }
