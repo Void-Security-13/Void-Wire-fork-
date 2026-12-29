@@ -153,6 +153,7 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.main_activity, menu)
         menu.findItem(R.id.menu_side).isVisible = atList()
+        menu.findItem(R.id.menu_update).isVisible = atList() && AppUpdate.available
         return true
     }
 
@@ -160,6 +161,11 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
         return when (item.itemId) {
             android.R.id.home -> {
                 onBackPressedDispatcher.onBackPressed()
+                true
+            }
+
+            R.id.menu_update -> {
+                AppUpdate.showOffer(this)
                 true
             }
 
@@ -182,9 +188,16 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
         super.onStart()
         if (SubscriptionManager.isDue())
             SubscriptionUi.update(this, manual = false)
+        AppUpdate.onAvailable = { invalidateOptionsMenu() }
+        invalidateOptionsMenu()
         AppUpdate.check(this, manual = false)
         UsageAlerts.requestPermission(this)
         VpnNotification.resume()
+    }
+
+    override fun onStop() {
+        AppUpdate.onAvailable = null
+        super.onStop()
     }
 
     override fun onSelectedTunnelChanged(

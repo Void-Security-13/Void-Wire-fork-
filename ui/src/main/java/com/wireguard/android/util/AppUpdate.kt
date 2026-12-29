@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.pm.PackageInstaller
 import android.os.Build
+import android.os.SystemClock
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -33,16 +34,35 @@ import java.net.URL
 /** Looks for a newer build on GitHub Releases and offers to download it. */
 object AppUpdate {
     private const val LATEST = "https://api.github.com/repos/Void-Security-13/Void-Wire-fork-/releases/latest"
-    private var checked = false
+    private const val RECHECK_MS = 10 * 60 * 1000L
+    private var checkedAt = 0L
+    private var offered = false
+    private var link: String? = null
+
+    /** True once a newer build has been seen; the main screen then shows its update button. */
+    val available get() = link != null
+
+    /** Set by the main screen to redraw that button. */
+    var onAvailable: (() -> Unit)? = null
+
+    fun showOffer(context: Context) {
+        link?.let { offer(context, it) }
+    }
 
     fun check(context: Context, manual: Boolean) {
-        if (!manual && (checked || BuildConfig.DEBUG)) return
-        checked = true
+        val now = SystemClock.elapsedRealtime()
+        if (!manual && (BuildConfig.DEBUG || (checkedAt != 0L && now - checkedAt < RECHECK_MS))) return
+        checkedAt = now
         applicationScope.launch {
             try {
                 val (code, link) = withContext(Dispatchers.IO) { latest() }
-                if (code > BuildConfig.VERSION_CODE) offer(context, link)
-                else if (manual) toast(context, R.string.app_update_none)
+                if (code > BuildConfig.VERSION_CODE) {
+                    this@AppUpdate.link = link
+                    onAvailable?.invoke()
+                    // The dialog opens by itself only once; after that the button is enough.
+                    if (manual || !offered) offer(context, link)
+                    offered = true
+                } else if (manual) toast(context, R.string.app_update_none)
             } catch (e: Throwable) {
                 Log.e("VoidWire/AppUpdate", "Check failed: ${e.javaClass.simpleName}")
                 if (manual) toast(context, R.string.app_update_failed)

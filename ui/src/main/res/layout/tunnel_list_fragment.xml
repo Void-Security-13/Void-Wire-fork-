@@ -96,15 +96,31 @@
 
         </FrameLayout>
 
-        <com.wireguard.android.widget.TeamFooter
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:gravity="center"
-            android:padding="10dp"
-            android:text="@string/team_footer"
-            android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="13sp" />
+            android:layout_height="wrap_content">
+
+            <com.wireguard.android.widget.TeamFooter
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center"
+                android:padding="10dp"
+                android:text="@string/team_footer"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="13sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|bottom"
+                android:padding="10dp"
+                android:text='@{"v" + com.wireguard.android.BuildConfig.VERSION_NAME}'
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textDirection="ltr"
+                android:textSize="11sp"
+                tools:text="v1.0.0" />
+        </FrameLayout>
         </LinearLayout>
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton

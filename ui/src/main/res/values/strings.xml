@@ -275,6 +275,7 @@
     <string name="telegram_url" translatable="false">https://t.me/VoidSecurity13</string>
     <string name="language_switch" translatable="false">فارسی</string>
     <string name="team_footer">Made by team\n<font color="#FF1414">\u200E@VoidSecurity13</font></string>
+    <string name="app_update_button">⬇ Update</string>
     <string name="app_update_check">Check for app update</string>
     <string name="app_update_title">New version</string>
     <string name="app_update_message">A new version of Void Wire is available. Download it and install over this one.</string>

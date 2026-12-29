@@ -2,6 +2,12 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
+        android:id="@+id/menu_update"
+        android:orderInCategory="100"
+        android:title="@string/app_update_button"
+        android:visible="false"
+        app:showAsAction="always|withText" />
+    <item
         android:id="@+id/menu_side"
         android:icon="@drawable/ic_menu_lines"
         android:orderInCategory="200"
