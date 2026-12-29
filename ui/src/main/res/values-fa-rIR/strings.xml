@@ -282,8 +282,8 @@
     <string name="live_disconnected">● قطع</string>
     <string name="live_download">↓ دانلود</string>
     <string name="live_upload">↑ آپلود</string>
-    <string name="game_button">🎮 سرور بازی‌ها</string>
-    <string name="game_servers">سرور بازی‌ها</string>
+    <string name="game_button">🎮 پینگ بازی‌ها</string>
+    <string name="game_servers">پینگ بازی‌ها</string>
     <string name="game_testing">در حال تست…</string>
     <string name="game_with_vpn">از طریق VPN: %1$s</string>
     <string name="game_without_vpn">بدون VPN</string>
@@ -296,6 +296,9 @@
     <string name="game_america">شرق آمریکا ≈</string>
     <string name="game_figures">پینگ %1$d ms · نوسان %2$d ms · بی‌پاسخ %3$d از %4$d</string>
     <string name="game_note">علامت ≈ یعنی دیتاسنتر آن منطقه تست شده، نه سرور خود بازی؛ پینگ داخل بازی می‌تواند فرق کند.</string>
+    <string name="game_search">جستجوی بازی…</string>
+    <string name="game_fortnite_asia">Fortnite · آسیا</string>
+    <string name="game_fortnite_us">Fortnite · شرق آمریکا</string>
     <string name="speed_button">تست سرعت</string>
     <string name="speed_testing_download">در حال تست دانلود…</string>
     <string name="speed_testing_upload">در حال تست آپلود…</string>

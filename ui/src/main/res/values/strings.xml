@@ -286,8 +286,8 @@
     <string name="live_disconnected">● Disconnected</string>
     <string name="live_download">↓ Download</string>
     <string name="live_upload">↑ Upload</string>
-    <string name="game_button">🎮 Game servers</string>
-    <string name="game_servers">Game servers</string>
+    <string name="game_button">🎮 Game ping</string>
+    <string name="game_servers">Game ping</string>
     <string name="game_testing">Testing…</string>
     <string name="game_with_vpn">Through VPN: %1$s</string>
     <string name="game_without_vpn">Without VPN</string>
@@ -300,6 +300,9 @@
     <string name="game_america">US East ≈</string>
     <string name="game_figures">Ping %1$d ms · jitter %2$d ms · lost %3$d of %4$d</string>
     <string name="game_note">≈ means the region\'s data centre was timed, not the game\'s own server, so the ping in the game can differ.</string>
+    <string name="game_search">Search for a game…</string>
+    <string name="game_fortnite_asia">Fortnite · Asia</string>
+    <string name="game_fortnite_us">Fortnite · US East</string>
     <string name="speed_button">Speed test</string>
     <string name="speed_testing_download">Testing download…</string>
     <string name="speed_testing_upload">Testing upload…</string>
