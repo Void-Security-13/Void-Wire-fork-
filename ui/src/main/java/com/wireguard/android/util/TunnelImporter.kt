@@ -95,7 +95,6 @@ object TunnelImporter {
                 futureTunnels.add(async(SupervisorJob()) { Application.getTunnelManager().create(name, config) })
                 // A comment such as "# Subscription = https://..." tells where the volume and days come from.
                 link = subscriptionComment.find(text)?.groupValues?.get(1)
-                TunnelRoute.readComment(name, text)
             }
 
             if (futureTunnels.isEmpty()) {
@@ -133,7 +132,6 @@ object TunnelImporter {
             // Ensure the config text is parseable before proceeding…
             Config.parse(ByteArrayInputStream(configText.toByteArray(StandardCharsets.UTF_8)))
 
-            TunnelRoute.readComment(null, configText)
             // Config text is valid, now create the tunnel…
             ConfigNamingDialogFragment.newInstance(configText).show(parentFragmentManager, null)
         } catch (e: Throwable) {
