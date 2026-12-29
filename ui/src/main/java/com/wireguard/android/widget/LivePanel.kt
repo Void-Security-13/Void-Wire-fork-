@@ -16,6 +16,7 @@ import com.wireguard.android.Application
 import com.wireguard.android.R
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.android.model.ObservableTunnel
+import com.wireguard.android.util.GameServers
 import com.wireguard.android.util.SubscriptionManager
 import com.wireguard.android.util.SpeedTest
 import com.wireguard.android.util.applicationScope
@@ -39,6 +40,7 @@ class LivePanel(context: Context, attrs: AttributeSet?) : FrameLayout(context, a
         show(R.string.live_disconnected, R.color.live_off, 0, 0, "")
         clearResult()
         findViewById<View>(R.id.live_speed).setOnClickListener { runTest() }
+        findViewById<View>(R.id.live_games).setOnClickListener { GameServers.show(context) }
     }
 
     override fun onAttachedToWindow() {

@@ -105,8 +105,17 @@
             android:id="@+id/live_speed"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:text="@string/speed_button"
+            android:textSize="13sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/live_games"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/game_button"
             android:textSize="13sp" />
     </LinearLayout>
 </com.wireguard.android.widget.CutCardLayout>
