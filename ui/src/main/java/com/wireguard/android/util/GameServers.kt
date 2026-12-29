@@ -17,8 +17,11 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.ScrollView
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.tabs.TabLayout
 import com.wireguard.android.Application
 import com.wireguard.android.R
@@ -26,12 +29,14 @@ import com.wireguard.android.backend.Tunnel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.concurrent.atomic.AtomicIntegerArray
 
 /**
  * A searchable list of popular games, the installed ones on their own tab. Picking one estimates
@@ -224,23 +229,64 @@ object GameServers {
 
     /** Times every region at once and reports the best one; closing the window stops the test. */
     private fun test(context: Context, game: Game) {
+        val density = context.resources.displayMetrics.density
+        val bar = LinearProgressIndicator(context).apply { max = 100 }
+        val status = TextView(context).apply {
+            text = context.getString(R.string.game_testing_percent, 0)
+            textSize = 15f
+        }
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            val side = (24 * density).toInt()
+            setPadding(side, side / 2, side, 0)
+            addView(bar, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            addView(status, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = side / 2
+            })
+        }
         val dialog = MaterialAlertDialogBuilder(context)
             .setTitle(game.name)
-            .setMessage(R.string.game_testing)
+            .setView(ScrollView(context).apply { addView(panel) })
             .setPositiveButton(android.R.string.ok, null)
             .show()
+        // No OK until there is a result; Back still stops the test.
+        val ok = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        ok.visibility = View.GONE
+        dialog.setCanceledOnTouchOutside(false)
+        fun finish(text: String) {
+            bar.visibility = View.GONE
+            status.text = text
+            ok.visibility = View.VISIBLE
+        }
         val job = applicationScope.launch {
             val up = Application.getTunnelManager().getTunnels().firstOrNull { it.state == Tunnel.State.UP }
             if (up == null) {
-                dialog.setMessage(context.getString(R.string.game_connect_first))
+                finish(context.getString(R.string.game_connect_first))
                 return@launch
             }
-            val best = game.servers.map { server -> async { measure(server)?.let { server to it } } }
+            // How many of each region's samples are over, answered or not.
+            val counts = AtomicIntegerArray(game.servers.size)
+            val progress = launch {
+                while (true) {
+                    val percent = (0 until counts.length()).sumOf { counts.get(it) } * 100 / (counts.length() * SAMPLES)
+                    bar.setProgressCompat(percent, true)
+                    status.text = context.getString(R.string.game_testing_percent, percent)
+                    delay(100)
+                }
+            }
+            val best = game.servers.mapIndexed { i, server ->
+                async {
+                    val result = measure(server) { if (counts.get(i) < SAMPLES) counts.incrementAndGet(i) }
+                    counts.set(i, SAMPLES)
+                    result?.let { server to it }
+                }
+            }
                 .awaitAll()
                 .filterNotNull()
                 // A region that drops packets loses to one that does not.
                 .minWithOrNull(compareBy({ it.second.lost }, { it.second.ping }))
-            dialog.setMessage(
+            progress.cancel()
+            finish(
                 if (best == null) context.getString(R.string.delay_no_answer)
                 else {
                     val (server, result) = best
@@ -260,14 +306,15 @@ object GameServers {
         dialog.setOnDismissListener { job.cancel() }
     }
 
-    private suspend fun measure(server: Server): Result? = withContext(Dispatchers.IO) {
+    private suspend fun measure(server: Server, sampled: () -> Unit): Result? = withContext(Dispatchers.IO) {
         // A real ping where the server answers one, otherwise the time to open a connection.
-        var times = ping(server.host)
+        var times = ping(server.host, sampled)
         if (times.isEmpty()) {
             val opened = ArrayList<Long>()
             for (i in 0 until SAMPLES) {
                 ensureActive()
                 val time = connect(server.host, server.port)
+                sampled()
                 if (time != null) opened.add(time) else if (i == 0) break
             }
             times = opened
@@ -277,13 +324,19 @@ object GameServers {
         Result(median, times.sumOf { kotlin.math.abs(it - median) } / times.size, SAMPLES - times.size)
     }
 
-    private fun ping(host: String): List<Long> = try {
+    private fun ping(host: String, sampled: () -> Unit): List<Long> = try {
         val process = ProcessBuilder("/system/bin/ping", "-n", "-c", "$SAMPLES", "-i", "0.3", "-W", "2", "-w", "8", host)
             .redirectErrorStream(true).start()
         // "-w" ends it, so reading to the end cannot hang.
         val time = Regex("time=([0-9.]+) ?ms")
-        process.inputStream.bufferedReader().readLines()
-            .mapNotNull { time.find(it)?.groupValues?.get(1)?.toDoubleOrNull()?.toLong() }
+        val times = ArrayList<Long>()
+        process.inputStream.bufferedReader().forEachLine { line ->
+            time.find(line)?.groupValues?.get(1)?.toDoubleOrNull()?.let {
+                times.add(it.toLong())
+                sampled()
+            }
+        }
+        times
     } catch (e: IOException) {
         emptyList()
     }

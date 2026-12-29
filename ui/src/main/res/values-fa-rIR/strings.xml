@@ -285,7 +285,6 @@
     <string name="live_upload">↑ آپلود</string>
     <string name="game_button">🎮 پینگ بازی‌ها</string>
     <string name="game_servers">پینگ بازی‌ها</string>
-    <string name="game_testing">در حال تست…</string>
     <string name="game_with_vpn">از طریق VPN: %1$s</string>
     <string name="game_fortnite_me">Fortnite · خاورمیانه</string>
     <string name="game_fortnite_eu">Fortnite · اروپا</string>
@@ -339,4 +338,5 @@
     <string name="game_in_game">پینگ داخل بازی ≈ %1$d ms</string>
     <string name="game_region">نزدیک‌ترین منطقه: %1$s</string>
     <string name="game_connect_first">اول وصل شو، بعد تست بگیر.</string>
+    <string name="game_testing_percent">در حال تست… %1$d٪</string>
 </resources>

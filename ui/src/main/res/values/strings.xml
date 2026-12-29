@@ -289,7 +289,6 @@
     <string name="live_upload">↑ Upload</string>
     <string name="game_button">🎮 Game ping</string>
     <string name="game_servers">Game ping</string>
-    <string name="game_testing">Testing…</string>
     <string name="game_with_vpn">Through VPN: %1$s</string>
     <string name="game_fortnite_me">Fortnite · Middle East</string>
     <string name="game_fortnite_eu">Fortnite · Europe</string>
@@ -343,4 +342,5 @@
     <string name="game_in_game">Ping in game ≈ %1$d ms</string>
     <string name="game_region">Nearest region: %1$s</string>
     <string name="game_connect_first">Connect first, then test.</string>
+    <string name="game_testing_percent">Testing… %1$d%%</string>
 </resources>
