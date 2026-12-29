@@ -291,15 +291,14 @@
     <string name="game_servers">Game ping</string>
     <string name="game_testing">Testing…</string>
     <string name="game_with_vpn">Through VPN: %1$s</string>
-    <string name="game_without_vpn">Without VPN</string>
     <string name="game_fortnite_me">Fortnite · Middle East</string>
     <string name="game_fortnite_eu">Fortnite · Europe</string>
-    <string name="game_europe">Europe (Frankfurt) ≈</string>
-    <string name="game_india">India (Mumbai) ≈</string>
-    <string name="game_asia">Asia (Singapore) ≈</string>
-    <string name="game_america">US East ≈</string>
-    <string name="game_figures">Ping %1$d ms · jitter %2$d ms · lost %3$d of %4$d</string>
-    <string name="game_note">≈ means the region\'s data centre was timed, not the game\'s own server, so the ping in the game can differ.</string>
+    <string name="game_europe">Europe (Frankfurt)</string>
+    <string name="game_india">India (Mumbai)</string>
+    <string name="game_asia">Asia (Singapore)</string>
+    <string name="game_america">US East</string>
+    <string name="game_figures">Jitter %1$d ms · lost %2$d of %3$d</string>
+    <string name="game_note">This is an estimate: the game\'s own server cannot be tested, so the number in the game can differ.</string>
     <string name="game_search">Search for a game…</string>
     <string name="game_fortnite_asia">Fortnite · Asia</string>
     <string name="game_fortnite_us">Fortnite · US East</string>
@@ -337,4 +336,11 @@
     <string name="import_from_clipboard">Import from clipboard</string>
     <string name="clipboard_empty">Clipboard is empty</string>
     <string name="clipboard_unknown">No config or link in the clipboard</string>
+    <string name="game_tab_installed">Installed</string>
+    <string name="game_tab_all">All games</string>
+    <string name="game_none_installed">No game from the list is installed</string>
+    <string name="game_not_found">Not found</string>
+    <string name="game_in_game">Ping in game ≈ %1$d ms</string>
+    <string name="game_region">Nearest region: %1$s</string>
+    <string name="game_connect_first">Connect first, then test.</string>
 </resources>

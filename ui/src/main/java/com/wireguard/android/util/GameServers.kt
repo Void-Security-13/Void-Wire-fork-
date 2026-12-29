@@ -5,27 +5,27 @@ package com.wireguard.android.util
 
 import android.content.Context
 import android.content.pm.PackageManager
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.ColorFilter
-import android.graphics.Paint
-import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.tabs.TabLayout
 import com.wireguard.android.Application
 import com.wireguard.android.R
 import com.wireguard.android.backend.Tunnel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -34,9 +34,10 @@ import java.net.InetSocketAddress
 import java.net.Socket
 
 /**
- * A searchable list of popular games. Picking one times the way to where it is hosted, over
- * whatever connection is up. Few games publish a server to test; the others are timed to a
- * data centre in their region.
+ * A searchable list of popular games, the installed ones on their own tab. Picking one estimates
+ * the ping in that game through the connected tunnel: a game puts a player in the region nearest
+ * the exit, so the best of the regions is reported. Few games publish a server to test; the
+ * others are timed to a data centre in the region.
  */
 object GameServers {
     private const val SAMPLES = 5
@@ -120,21 +121,53 @@ object GameServers {
         Game("Zenless Zone Zero", "زنلس زون زیرو", mobile, "com.HoYoverse.Nap")
     )
 
-    /** The list of games, narrowed as the user types. */
+    /** The games, installed or all of them, narrowed as the user types. */
     fun show(context: Context) {
-        val icons = HashMap<String, Drawable>()
-        val names = object : ArrayAdapter<String>(context, android.R.layout.simple_list_item_1, ArrayList(games.map { it.name })) {
+        val icons = HashMap<Game, Drawable>()
+        for (game in games) installedIcon(context, game)?.let { icons[game] = it }
+        var onlyInstalled = icons.isNotEmpty()
+        var query = ""
+        val density = context.resources.displayMetrics.density
+
+        val rows = object : ArrayAdapter<String>(context, android.R.layout.simple_list_item_1, ArrayList<String>()) {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 val row = super.getView(position, convertView, parent) as TextView
-                val name = getItem(position)
-                val game = games.firstOrNull { it.name == name } ?: return row
-                val size = (36 * context.resources.displayMetrics.density).toInt()
-                val icon = icons.getOrPut(game.name) { icon(context, game) }
-                icon.setBounds(0, 0, size, size)
+                val size = (36 * density).toInt()
+                // Icons only on the installed tab; the full list is names.
+                val icon = if (onlyInstalled) games.firstOrNull { it.name == getItem(position) }?.let { icons[it] } else null
+                icon?.setBounds(0, 0, size, size)
                 row.setCompoundDrawablesRelative(icon, null, null, null)
                 row.compoundDrawablePadding = size / 3
                 return row
             }
+        }
+        val empty = TextView(context).apply {
+            gravity = Gravity.CENTER
+            text = context.getString(R.string.game_none_installed)
+        }
+
+        fun refresh() {
+            rows.setNotifyOnChange(false)
+            rows.clear()
+            rows.addAll(games.filter {
+                (!onlyInstalled || it in icons) && (it.name.contains(query, true) || it.keywords.contains(query, true))
+            }.map { it.name })
+            rows.notifyDataSetChanged()
+            empty.text = context.getString(if (query.isEmpty()) R.string.game_none_installed else R.string.game_not_found)
+        }
+
+        val tabs = TabLayout(context).apply {
+            addTab(newTab().setText(R.string.game_tab_installed), onlyInstalled)
+            addTab(newTab().setText(R.string.game_tab_all), !onlyInstalled)
+            addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+                override fun onTabSelected(tab: TabLayout.Tab) {
+                    onlyInstalled = tab.position == 0
+                    refresh()
+                }
+
+                override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+                override fun onTabReselected(tab: TabLayout.Tab) = Unit
+            })
         }
         val search = EditText(context).apply {
             hint = context.getString(R.string.game_search)
@@ -142,30 +175,33 @@ object GameServers {
         }
         search.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(text: Editable?) {
-                val query = text?.toString()?.trim().orEmpty()
-                names.setNotifyOnChange(false)
-                names.clear()
-                names.addAll(games.filter { it.name.contains(query, true) || it.keywords.contains(query, true) }.map { it.name })
-                names.notifyDataSetChanged()
+                query = text?.toString()?.trim().orEmpty()
+                refresh()
             }
 
             override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
         })
-        val density = context.resources.displayMetrics.density
         val list = ListView(context).apply {
-            adapter = names
+            adapter = rows
             setOnItemClickListener { _, _, position, _ ->
-                games.firstOrNull { it.name == names.getItem(position) }?.let { test(context, it) }
+                games.firstOrNull { it.name == rows.getItem(position) }?.let { test(context, it) }
             }
         }
+        val content = FrameLayout(context).apply {
+            addView(list)
+            addView(empty)
+        }
+        list.emptyView = empty
+        refresh()
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             val side = (16 * density).toInt()
             setPadding(side, 0, side, 0)
+            addView(tabs, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             addView(search, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             // A fixed height, so the window does not jump while searching.
-            addView(list, LinearLayout.LayoutParams.MATCH_PARENT, (context.resources.displayMetrics.heightPixels * 0.5).toInt())
+            addView(content, LinearLayout.LayoutParams.MATCH_PARENT, (context.resources.displayMetrics.heightPixels * 0.5).toInt())
         }
         MaterialAlertDialogBuilder(context)
             .setTitle(R.string.game_servers)
@@ -174,11 +210,8 @@ object GameServers {
             .show()
     }
 
-    /**
-     * The icon of the game as installed on this phone. Without the app, a coloured badge with
-     * the first letter.
-     */
-    private fun icon(context: Context, game: Game): Drawable {
+    /** The icon of the game as installed on this phone, or null without the app. */
+    private fun installedIcon(context: Context, game: Game): Drawable? {
         for (name in game.packages) {
             try {
                 return context.packageManager.getApplicationIcon(name)
@@ -186,73 +219,43 @@ object GameServers {
                 // Not installed.
             }
         }
-        return Badge(game.name.take(1).uppercase(), Color.HSVToColor(floatArrayOf((game.name.hashCode() and 0xffff) % 360f, 0.65f, 0.6f)))
+        return null
     }
 
-    private class Badge(private val letter: String, color: Int) : Drawable() {
-        private val circle = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
-        private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = Color.WHITE
-            textAlign = Paint.Align.CENTER
-            isFakeBoldText = true
-        }
-
-        override fun draw(canvas: Canvas) {
-            val x = bounds.exactCenterX()
-            val y = bounds.exactCenterY()
-            canvas.drawCircle(x, y, bounds.width() / 2f, circle)
-            text.textSize = bounds.height() * 0.5f
-            canvas.drawText(letter, x, y - (text.ascent() + text.descent()) / 2, text)
-        }
-
-        override fun setAlpha(alpha: Int) = Unit
-        override fun setColorFilter(filter: ColorFilter?) = Unit
-
-        @Deprecated("Deprecated in Java")
-        override fun getOpacity() = PixelFormat.TRANSLUCENT
-    }
-
-    /** Fills in one server after another; closing the window stops the test. */
+    /** Times every region at once and reports the best one; closing the window stops the test. */
     private fun test(context: Context, game: Game) {
-        val results = arrayOfNulls<Result>(game.servers.size)
-        val done = BooleanArray(game.servers.size)
-        var header = context.getString(R.string.game_testing)
-
-        fun report() = buildString {
-            append(header).append("\n\n")
-            for ((i, server) in game.servers.withIndex()) {
-                val result = results[i]
-                append(
-                    when {
-                        !done[i] -> "⏳"
-                        result == null -> "⚫"
-                        result.lost == 0 && result.ping <= 100 -> "🟢"
-                        result.lost <= 1 && result.ping <= 180 -> "🟡"
-                        else -> "🔴"
-                    }
-                ).append(' ').append(context.getString(server.title)).append('\n')
-                if (result != null) append(context.getString(R.string.game_figures, result.ping, result.jitter, result.lost, SAMPLES)).append('\n')
-                else if (done[i]) append(context.getString(R.string.delay_no_answer)).append('\n')
-                append('\n')
-            }
-            if (game.servers.any { it === europe || it === asia }) append(context.getString(R.string.game_note))
-        }
-
         val dialog = MaterialAlertDialogBuilder(context)
             .setTitle(game.name)
-            .setMessage(report())
+            .setMessage(R.string.game_testing)
             .setPositiveButton(android.R.string.ok, null)
             .show()
         val job = applicationScope.launch {
             val up = Application.getTunnelManager().getTunnels().firstOrNull { it.state == Tunnel.State.UP }
-            header = if (up == null) context.getString(R.string.game_without_vpn)
-            else context.getString(R.string.game_with_vpn, up.name)
-            for ((i, server) in game.servers.withIndex()) {
-                dialog.setMessage(report())
-                results[i] = measure(server)
-                done[i] = true
+            if (up == null) {
+                dialog.setMessage(context.getString(R.string.game_connect_first))
+                return@launch
             }
-            dialog.setMessage(report())
+            val best = game.servers.map { server -> async { measure(server)?.let { server to it } } }
+                .awaitAll()
+                .filterNotNull()
+                // A region that drops packets loses to one that does not.
+                .minWithOrNull(compareBy({ it.second.lost }, { it.second.ping }))
+            dialog.setMessage(
+                if (best == null) context.getString(R.string.delay_no_answer)
+                else {
+                    val (server, result) = best
+                    val light = when {
+                        result.lost == 0 && result.ping <= 100 -> "🟢"
+                        result.lost <= 1 && result.ping <= 180 -> "🟡"
+                        else -> "🔴"
+                    }
+                    "$light ${context.getString(R.string.game_in_game, result.ping)}\n" +
+                        context.getString(R.string.game_figures, result.jitter, result.lost, SAMPLES) + "\n\n" +
+                        context.getString(R.string.game_with_vpn, up.name) + "\n" +
+                        context.getString(R.string.game_region, context.getString(server.title)) + "\n\n" +
+                        context.getString(R.string.game_note)
+                }
+            )
         }
         dialog.setOnDismissListener { job.cancel() }
     }
