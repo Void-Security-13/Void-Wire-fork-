@@ -77,7 +77,7 @@ object SideMenu {
         item(R.string.settings) { activity.startActivity(Intent(activity, SettingsActivity::class.java)) }
 
         val root = FrameLayout(activity).apply {
-            // The button is on the left in both languages, so the panel is too.
+            // The button is on the right in both languages, so the panel is too.
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             blurred(screen)?.let { image ->
                 addView(ImageView(activity).apply {
@@ -91,8 +91,8 @@ object SideMenu {
             }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             panel.layoutDirection = screen.layoutDirection
             val width = minOf(maxOf(screen.width / 2, dp(220)), dp(320))
-            addView(panel, FrameLayout.LayoutParams(width, MATCH_PARENT, Gravity.LEFT))
-            panel.translationX = -width.toFloat()
+            addView(panel, FrameLayout.LayoutParams(width, MATCH_PARENT, Gravity.RIGHT))
+            panel.translationX = width.toFloat()
         }
 
         dialog.setContentView(root)

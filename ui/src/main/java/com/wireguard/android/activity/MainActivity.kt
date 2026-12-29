@@ -65,8 +65,8 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
         val backStackEntries = supportFragmentManager.backStackEntryCount
         backPressedCallback?.isEnabled = backStackEntries >= 1
         val bar = actionBar ?: return
-        bar.setDisplayHomeAsUpEnabled(true)
-        if (atList()) bar.setHomeAsUpIndicator(R.drawable.ic_menu_lines) else bar.setHomeAsUpIndicator(0)
+        // At the list the menu button sits on the right; elsewhere the back arrow is on the left.
+        bar.setDisplayHomeAsUpEnabled(!atList())
         invalidateOptionsMenu()
     }
 
@@ -84,7 +84,7 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
         supportFragmentManager.addOnBackStackChangedListener(this)
         backPressedCallback = onBackPressedDispatcher.addCallback(this) { handleBackPressed() }
         onBackStackChanged()
-        // The menu button stays on the left in Persian too.
+        // The menu button stays on the right and the back arrow on the left, in Persian too.
         window.decorView.post {
             window.decorView.findViewById<View>(androidx.appcompat.R.id.action_bar)?.layoutDirection = View.LAYOUT_DIRECTION_LTR
         }
@@ -152,14 +152,19 @@ class MainActivity : BaseActivity(), FragmentManager.OnBackStackChangedListener 
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.main_activity, menu)
+        menu.findItem(R.id.menu_side).isVisible = atList()
         return true
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             android.R.id.home -> {
-                // At the list this is the menu; elsewhere it acts like the back button.
-                if (atList()) SideMenu.show(this) else onBackPressedDispatcher.onBackPressed()
+                onBackPressedDispatcher.onBackPressed()
+                true
+            }
+
+            R.id.menu_side -> {
+                SideMenu.show(this)
                 true
             }
 
