@@ -4,13 +4,23 @@
 package com.wireguard.android.util
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.View
+import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.TextView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.wireguard.android.Application
 import com.wireguard.android.R
@@ -34,8 +44,8 @@ object GameServers {
     private class Server(val title: Int, val host: String, val port: Int = 443)
     private class Result(val ping: Long, val jitter: Long, val lost: Int)
 
-    /** [keywords] are what else a search may be typed as. */
-    private class Game(val name: String, val keywords: String, val servers: List<Server>)
+    /** [keywords] are what else a search may be typed as; [packages] are the game's Android apps. */
+    private class Game(val name: String, val keywords: String, val servers: List<Server>, vararg val packages: String)
 
     private val europe = Server(R.string.game_europe, "dynamodb.eu-central-1.amazonaws.com")
     private val india = Server(R.string.game_india, "dynamodb.ap-south-1.amazonaws.com")
@@ -47,44 +57,44 @@ object GameServers {
 
     private val games = listOf(
         Game("Apex Legends", "اپکس", pc),
-        Game("Arena Breakout", "آرنا بریک اوت", mobile),
+        Game("Arena Breakout", "آرنا بریک اوت", mobile, "com.proximabeta.mf.uamo"),
         Game("Battlefield", "بتلفیلد", pc),
-        Game("Brawl Stars", "براول استارز", mobile),
-        Game("Call of Duty: Mobile", "cod کالاف دیوتی موبایل کالاف", mobile),
+        Game("Brawl Stars", "براول استارز", mobile, "com.supercell.brawlstars"),
+        Game("Call of Duty: Mobile", "cod کالاف دیوتی موبایل کالاف", mobile, "com.activision.callofduty.shooter", "com.garena.game.codm"),
         Game("Call of Duty: Warzone", "cod کالاف دیوتی وارزون کالاف", pc),
-        Game("Clash of Clans", "coc کلش اف کلنز کلش", mobile),
-        Game("Clash Royale", "کلش رویال", mobile),
+        Game("Clash of Clans", "coc کلش اف کلنز کلش", mobile, "com.supercell.clashofclans"),
+        Game("Clash Royale", "کلش رویال", mobile, "com.supercell.clashroyale"),
         Game("Counter-Strike 2", "cs2 csgo کانتر", pc),
         Game("Dead by Daylight", "دد بای دیلایت", pc),
         Game("Destiny 2", "دستینی", pc),
         Game("Diablo IV", "دیابلو", pc),
         Game("Dota 2", "دوتا", pc),
-        Game("EA FC", "fifa فیفا", pc),
-        Game("eFootball", "pes پی اس فوتبال", mobile),
+        Game("EA FC", "fifa فیفا", pc, "com.ea.gp.fifamobile"),
+        Game("eFootball", "pes پی اس فوتبال", mobile, "jp.konami.pesam"),
         Game("Escape from Tarkov", "تارکوف", pc),
         Game("Fortnite", "فورتنایت", listOf(
             Server(R.string.game_fortnite_me, "ping-me.ds.on.epicgames.com"),
             Server(R.string.game_fortnite_eu, "ping-eu.ds.on.epicgames.com"),
             Server(R.string.game_fortnite_asia, "ping-asia.ds.on.epicgames.com"),
             Server(R.string.game_fortnite_us, "ping-nae.ds.on.epicgames.com")
-        )),
-        Game("Free Fire", "فری فایر", mobile),
-        Game("Genshin Impact", "گنشین", pc),
+        ), "com.epicgames.fortnite"),
+        Game("Free Fire", "فری فایر", mobile, "com.dts.freefireth", "com.dts.freefiremax"),
+        Game("Genshin Impact", "گنشین", pc, "com.miHoYo.GenshinImpact"),
         Game("GTA Online", "جی تی ای", pc),
-        Game("Honkai: Star Rail", "هونکای", pc),
+        Game("Honkai: Star Rail", "هونکای", pc, "com.HoYoverse.hkrpgoversea"),
         Game("League of Legends", "lol لیگ اف لجندز", pc),
-        Game("League of Legends: Wild Rift", "وایلد ریفت", mobile),
+        Game("League of Legends: Wild Rift", "وایلد ریفت", mobile, "com.riotgames.league.wildrift"),
         Game("Marvel Rivals", "مارول رایولز", pc),
-        Game("Minecraft (Hypixel)", "ماینکرفت ماین کرافت", listOf(Server(R.string.game_minecraft, "mc.hypixel.net", 25565))),
-        Game("Mobile Legends", "mlbb موبایل لجندز", mobile),
+        Game("Minecraft (Hypixel)", "ماینکرفت ماین کرافت", listOf(Server(R.string.game_minecraft, "mc.hypixel.net", 25565)), "com.mojang.minecraftpe"),
+        Game("Mobile Legends", "mlbb موبایل لجندز", mobile, "com.mobile.legends"),
         Game("Overwatch 2", "اورواچ", pc),
         Game("PUBG: Battlegrounds", "پابجی", pc),
-        Game("PUBG Mobile", "bgmi پابجی موبایل", mobile),
+        Game("PUBG Mobile", "bgmi پابجی موبایل", mobile, "com.tencent.ig", "com.pubg.imobile", "com.pubg.krmobile", "com.vng.pubgmobile", "com.rekoo.pubgm"),
         Game("Rainbow Six Siege", "r6 رینبو", pc),
-        Game("Roblox", "روبلاکس", pc),
+        Game("Roblox", "روبلاکس", pc, "com.roblox.client"),
         Game("Rocket League", "راکت لیگ", pc),
         Game("Rust", "راست", pc),
-        Game("Standoff 2", "استنداف", mobile),
+        Game("Standoff 2", "استنداف", mobile, "com.axlebolt.standoff2"),
         Game("The Finals", "فاینالز", pc),
         Game("Valorant", "ولورانت والورانت", listOf(europe, india, asia, america)),
         Game("War Thunder", "وار تاندر", pc),
@@ -94,7 +104,20 @@ object GameServers {
 
     /** The list of games, narrowed as the user types. */
     fun show(context: Context) {
-        val names = ArrayAdapter(context, android.R.layout.simple_list_item_1, ArrayList(games.map { it.name }))
+        val icons = HashMap<String, Drawable>()
+        val names = object : ArrayAdapter<String>(context, android.R.layout.simple_list_item_1, ArrayList(games.map { it.name })) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val row = super.getView(position, convertView, parent) as TextView
+                val name = getItem(position)
+                val game = games.firstOrNull { it.name == name } ?: return row
+                val size = (36 * context.resources.displayMetrics.density).toInt()
+                val icon = icons.getOrPut(game.name) { icon(context, game) }
+                icon.setBounds(0, 0, size, size)
+                row.setCompoundDrawablesRelative(icon, null, null, null)
+                row.compoundDrawablePadding = size / 3
+                return row
+            }
+        }
         val search = EditText(context).apply {
             hint = context.getString(R.string.game_search)
             isSingleLine = true
@@ -131,6 +154,44 @@ object GameServers {
             .setView(panel)
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    /**
+     * The icon of the game as installed on this phone. Without the app, a coloured badge with
+     * the first letter.
+     */
+    private fun icon(context: Context, game: Game): Drawable {
+        for (name in game.packages) {
+            try {
+                return context.packageManager.getApplicationIcon(name)
+            } catch (e: PackageManager.NameNotFoundException) {
+                // Not installed.
+            }
+        }
+        return Badge(game.name.take(1).uppercase(), Color.HSVToColor(floatArrayOf((game.name.hashCode() and 0xffff) % 360f, 0.65f, 0.6f)))
+    }
+
+    private class Badge(private val letter: String, color: Int) : Drawable() {
+        private val circle = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+        private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = Color.WHITE
+            textAlign = Paint.Align.CENTER
+            isFakeBoldText = true
+        }
+
+        override fun draw(canvas: Canvas) {
+            val x = bounds.exactCenterX()
+            val y = bounds.exactCenterY()
+            canvas.drawCircle(x, y, bounds.width() / 2f, circle)
+            text.textSize = bounds.height() * 0.5f
+            canvas.drawText(letter, x, y - (text.ascent() + text.descent()) / 2, text)
+        }
+
+        override fun setAlpha(alpha: Int) = Unit
+        override fun setColorFilter(filter: ColorFilter?) = Unit
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
     /** Fills in one server after another; closing the window stops the test. */
