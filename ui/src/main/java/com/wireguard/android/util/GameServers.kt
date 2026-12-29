@@ -22,7 +22,6 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.util.concurrent.TimeUnit
 
 /**
  * A searchable list of popular games. Picking one times the way to where it is hosted, over
@@ -197,9 +196,9 @@ object GameServers {
     }
 
     private fun ping(host: String): List<Long> = try {
-        val process = ProcessBuilder("/system/bin/ping", "-n", "-c", "$SAMPLES", "-i", "0.3", "-W", "2", host)
+        val process = ProcessBuilder("/system/bin/ping", "-n", "-c", "$SAMPLES", "-i", "0.3", "-W", "2", "-w", "8", host)
             .redirectErrorStream(true).start()
-        if (!process.waitFor(8, TimeUnit.SECONDS)) process.destroy()
+        // "-w" ends it, so reading to the end cannot hang.
         val time = Regex("time=([0-9.]+) ?ms")
         process.inputStream.bufferedReader().readLines()
             .mapNotNull { time.find(it)?.groupValues?.get(1)?.toDoubleOrNull()?.toLong() }
