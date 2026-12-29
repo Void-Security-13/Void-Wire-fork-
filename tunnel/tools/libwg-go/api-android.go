@@ -159,6 +159,22 @@ func wgTurnOff(tunnelHandle int32) {
 	handle.device.Close()
 }
 
+// wgRebind moves a running tunnel to a new local port. The interface and the session stay, so
+// traffic goes on; the server learns the new address from the next packet. The new sockets
+// have to be protected again by the caller.
+//
+//export wgRebind
+func wgRebind(tunnelHandle int32) int32 {
+	handle, ok := tunnelHandles[tunnelHandle]
+	if !ok {
+		return -1
+	}
+	if err := handle.device.IpcSet("listen_port=0\n"); err != nil {
+		return -1
+	}
+	return 0
+}
+
 //export wgGetSocketV4
 func wgGetSocketV4(tunnelHandle int32) int32 {
 	handle, ok := tunnelHandles[tunnelHandle]

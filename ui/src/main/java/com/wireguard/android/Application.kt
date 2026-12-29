@@ -21,6 +21,7 @@ import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.WgQuickBackend
 import com.wireguard.android.configStore.FileConfigStore
 import com.wireguard.android.model.TunnelManager
+import com.wireguard.android.util.AutoReconnect
 import com.wireguard.android.util.RootShell
 import com.wireguard.android.util.ToolsInstaller
 import com.wireguard.android.util.UsageAlerts
@@ -107,6 +108,7 @@ class Application : android.app.Application() {
         tunnelManager = TunnelManager(FileConfigStore(applicationContext))
         tunnelManager.onCreate()
         UsageAlerts.schedule(applicationContext)
+        AutoReconnect.start()
         coroutineScope.launch(Dispatchers.IO) {
             try {
                 backend = determineBackend()

@@ -71,6 +71,8 @@ public final class GoBackend implements Backend {
 
     @Nullable private static native String wgGetConfig(int handle);
 
+    private static native int wgRebind(int handle);
+
     private static native int wgGetSocketV4(int handle);
 
     private static native int wgGetSocketV6(int handle);
@@ -177,6 +179,22 @@ public final class GoBackend implements Backend {
     }
 
     /**
+     * Moves a running tunnel to a new local UDP port without taking the VPN down, which gets
+     * through again when the network has stopped passing the old flow.
+     *
+     * @param tunnel The running tunnel.
+     */
+    public synchronized void rebind(final Tunnel tunnel) throws ExecutionException, InterruptedException, TimeoutException {
+        if (tunnel != currentTunnel || currentTunnelHandle == -1)
+            return;
+        final VpnService service = vpnService.get(0, TimeUnit.NANOSECONDS);
+        if (wgRebind(currentTunnelHandle) == 0) {
+            service.protect(wgGetSocketV4(currentTunnelHandle));
+            service.protect(wgGetSocketV6(currentTunnelHandle));
+        }
+    }
+
+    /**
      * Get the version of the underlying wireguard-go library.
      *
      * @return {@link String} value of the version of the wireguard-go library.
@@ -215,7 +233,7 @@ public final class GoBackend implements Backend {
      * @throws Exception Exception raised while changing tunnel state.
      */
     @Override
-    public State setState(final Tunnel tunnel, State state, @Nullable final Config config) throws Exception {
+    public synchronized State setState(final Tunnel tunnel, State state, @Nullable final Config config) throws Exception {
         final State originalState = getState(tunnel);
 
         if (state == State.TOGGLE)
