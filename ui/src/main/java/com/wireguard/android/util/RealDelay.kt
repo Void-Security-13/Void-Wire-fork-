@@ -38,10 +38,10 @@ object RealDelay {
         private set
 
     private const val SAMPLES = 5
-    private const val DIRECT_ADVANTAGE = 10
+    private const val TUNNEL_PENALTY = 10
 
-    /** How one way to the internet did: [tunnel] is null for the direct way. */
-    private class Route(val tunnel: ObservableTunnel?, val time: Long, val jitter: Long, val lost: Int)
+    /** How one way to a config's server did. */
+    private class Route(val tunnel: ObservableTunnel, val tunneled: Boolean, val time: Long, val jitter: Long, val lost: Int)
 
     /** What the list shows beside each config. */
     val results = HashMap<String, String>()
@@ -72,8 +72,8 @@ object RealDelay {
     }
 
     /**
-     * Times the direct way and every config several times, then connects the best one, or
-     * nothing if the direct way is best. [report] gets the text to show the user.
+     * Times every config several times, directly and through the relay, then connects the
+     * best way. [report] gets the text to show the user.
      */
     fun bestRoute(context: Context, report: (String) -> Unit) {
         val appContext = context.applicationContext
@@ -107,61 +107,71 @@ object RealDelay {
             return null
         }
         val previous = tunnels.firstOrNull { it.state == Tunnel.State.UP }
+        val previousMode = TunnelRoute.tunneled
         val chosen = SubscriptionManager.chosen()
-        // The direct way can only be timed with the VPN off.
-        progress = context.getString(R.string.best_testing, context.getString(R.string.best_direct))
         if (previous != null) {
+            progress = context.getString(R.string.best_testing, previous.name)
             manager.setTunnelState(previous, Tunnel.State.DOWN)
             delay(1000)
         }
-        val routes = ArrayList<Route?>()
-        routes.add(sample(null))
-        for (tunnel in tunnels) {
-            progress = context.getString(R.string.best_testing, tunnel.name)
-            show(tunnel.name, "…")
-            var route: Route? = null
-            try {
-                manager.setTunnelState(tunnel, Tunnel.State.UP)
-                route = sample(tunnel)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e("VoidWire/RealDelay", "Config failed: ${e.javaClass.simpleName}")
-            } finally {
-                if (tunnel.state == Tunnel.State.UP) manager.setTunnelState(tunnel, Tunnel.State.DOWN)
-            }
-            routes.add(route)
-            if (route == null) show(tunnel.name, context.getString(R.string.delay_no_answer), RED)
-            else show(tunnel.name, "${route.time} ms", color(route.time))
-        }
-
-        // Stability first (fewest lost answers), then low and steady ping. A config has to
-        // be clearly better than the direct way to be chosen over it.
-        val best = routes.filterNotNull().minWithOrNull(
-            compareBy<Route> { it.lost }.thenBy { it.time + it.jitter + if (it.tunnel == null) 0 else DIRECT_ADVANTAGE })
+        val routes = ArrayList<Route>()
         val lines = StringBuilder()
-        for ((index, route) in routes.withIndex()) {
-            val name = if (index == 0) context.getString(R.string.best_direct) else tunnels[index - 1].name
-            lines.append(if (route != null && route === best) "✔ " else "• ").append(name).append(":\n     ")
-            lines.append(if (route == null) context.getString(R.string.delay_no_answer)
-                else context.getString(R.string.best_figures, route.time, route.jitter, route.lost, SAMPLES))
+        var connected = false
+        try {
+            for (tunnel in tunnels) {
+                show(tunnel.name, "…")
+                var fastest: Route? = null
+                for (tunneled in booleanArrayOf(false, true)) {
+                    if (tunneled && TunnelRoute.address(tunnel.name) == null) continue
+                    val label = context.getString(if (tunneled) R.string.route_tunnel else R.string.route_direct)
+                    progress = context.getString(R.string.best_testing, "${tunnel.name} · $label")
+                    TunnelRoute.tunneled = tunneled
+                    var route: Route? = null
+                    try {
+                        manager.setTunnelState(tunnel, Tunnel.State.UP)
+                        route = sample(tunnel, tunneled)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e("VoidWire/RealDelay", "Config failed: ${e.javaClass.simpleName}")
+                    } finally {
+                        if (tunnel.state == Tunnel.State.UP) manager.setTunnelState(tunnel, Tunnel.State.DOWN)
+                    }
+                    TunnelRoute.setPing(tunnel.name, tunneled, route?.let { "${it.time} ms" } ?: "✕")
+                    lines.append("• ").append(tunnel.name).append(" · ").append(label).append(":\n     ")
+                    lines.append(if (route == null) context.getString(R.string.delay_no_answer)
+                        else context.getString(R.string.best_figures, route.time, route.jitter, route.lost, SAMPLES))
+                    lines.append('\n')
+                    if (route != null) {
+                        routes.add(route)
+                        if (fastest == null || route.time < fastest.time) fastest = route
+                    }
+                }
+                if (fastest == null) show(tunnel.name, context.getString(R.string.delay_no_answer), RED)
+                else show(tunnel.name, "${fastest.time} ms", color(fastest.time))
+            }
+
+            // Stability first (fewest lost answers), then low and steady ping. The relay has
+            // to be clearly better than the direct way to be chosen over it.
+            val best = routes.minWithOrNull(
+                compareBy<Route> { it.lost }.thenBy { it.time + it.jitter + if (it.tunneled) TUNNEL_PENALTY else 0 })
             lines.append('\n')
-        }
-        lines.append('\n')
-        val target = if (best == null) previous else best.tunnel
-        if (target == null) {
-            chosen?.let { SubscriptionManager.choose(it) }
-            lines.append(context.getString(if (best == null) R.string.best_none else R.string.best_is_direct))
-        } else {
-            manager.setTunnelState(target, Tunnel.State.UP)
-            lines.append(if (best == null) context.getString(R.string.best_none)
-                else context.getString(R.string.best_connected, target.name))
+            val target = best?.tunnel ?: previous
+            TunnelRoute.tunneled = best?.tunneled ?: previousMode
+            TunnelRoute.lastTested = target?.name ?: tunnels.first().name
+            if (target == null) chosen?.let { SubscriptionManager.choose(it) }
+            else manager.setTunnelState(target, Tunnel.State.UP)
+            connected = true
+            lines.append(if (best == null) context.getString(R.string.best_none) else context.getString(R.string.best_connected,
+                "${best.tunnel.name} · " + context.getString(if (best.tunneled) R.string.route_tunnel else R.string.route_direct)))
+        } finally {
+            if (!connected) TunnelRoute.tunneled = previousMode
         }
         return lines.toString()
     }
 
     /** Null when nothing answers. */
-    private suspend fun sample(tunnel: ObservableTunnel?): Route? {
+    private suspend fun sample(tunnel: ObservableTunnel, tunneled: Boolean): Route? {
         val times = ArrayList<Long>()
         for (i in 0 until SAMPLES) {
             val time = measure()
@@ -172,7 +182,7 @@ object RealDelay {
         if (times.isEmpty()) return null
         val median = times.sorted()[times.size / 2]
         val jitter = times.sumOf { kotlin.math.abs(it - median) } / times.size
-        return Route(tunnel, median, jitter, SAMPLES - times.size)
+        return Route(tunnel, tunneled, median, jitter, SAMPLES - times.size)
     }
 
     private fun color(millis: Long) = if (millis <= 250) GREEN else if (millis <= 600) YELLOW else RED
@@ -211,6 +221,8 @@ object RealDelay {
     private suspend fun measureInto(context: Context, name: String) {
         show(name, "…")
         val millis = measure()
+        TunnelRoute.setPing(name, TunnelRoute.tunneled, millis?.let { "$it ms" } ?: "✕")
+        TunnelRoute.lastTested = name
         if (millis == null) show(name, context.getString(R.string.delay_no_answer), RED)
         else show(name, "$millis ms", color(millis))
     }

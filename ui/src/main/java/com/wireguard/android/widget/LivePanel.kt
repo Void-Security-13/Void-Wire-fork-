@@ -9,9 +9,11 @@ import android.text.format.DateUtils
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.View
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.Toast
 import android.widget.TextView
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.core.content.ContextCompat
 import com.wireguard.android.Application
@@ -20,6 +22,8 @@ import com.wireguard.android.backend.Tunnel
 import com.wireguard.android.model.ObservableTunnel
 import com.wireguard.android.util.RealDelay
 import com.wireguard.android.util.SubscriptionManager
+import com.wireguard.android.util.TunnelRoute
+import com.wireguard.android.util.ErrorMessages
 import com.wireguard.android.util.SpeedTest
 import com.wireguard.android.util.applicationScope
 import kotlinx.coroutines.Job
@@ -34,6 +38,7 @@ class LivePanel(context: Context, attrs: AttributeSet?) : FrameLayout(context, a
     private var last: Sample? = null
     private var test: Job? = null
     private var tested: String? = null
+    private var showingRoute = false
 
     private data class Sample(val name: String, val rx: Long, val tx: Long, val at: Long)
 
@@ -46,6 +51,15 @@ class LivePanel(context: Context, attrs: AttributeSet?) : FrameLayout(context, a
             RealDelay.bestRoute(context, ::showRoutes)
             showBest()
         }
+        findViewById<MaterialButtonToggleGroup>(R.id.live_route).addOnButtonCheckedListener { _, id, checked ->
+            if (checked && !showingRoute) chooseRoute(id == R.id.live_tunnel)
+        }
+        // A long press on Tunnel changes the relay's address.
+        findViewById<View>(R.id.live_tunnel).setOnLongClickListener {
+            askAddress { if (TunnelRoute.tunneled) reconnect() }
+            true
+        }
+        showRoute(null)
     }
 
     override fun onAttachedToWindow() {
@@ -78,6 +92,75 @@ class LivePanel(context: Context, attrs: AttributeSet?) : FrameLayout(context, a
             .show()
     }
 
+    /** The switch, with what the last test measured each way. */
+    private fun showRoute(up: String?) {
+        val name = up ?: TunnelRoute.lastTested
+        showingRoute = true
+        findViewById<MaterialButtonToggleGroup>(R.id.live_route).apply {
+            val wanted = if (TunnelRoute.tunneled) R.id.live_tunnel else R.id.live_direct
+            if (checkedButtonId != wanted) check(wanted)
+        }
+        showingRoute = false
+        for ((id, tunneled) in listOf(R.id.live_direct to false, R.id.live_tunnel to true)) {
+            val label = context.getString(if (tunneled) R.string.route_tunnel else R.string.route_direct)
+            val ping = name?.let { TunnelRoute.ping(it, tunneled) }
+            findViewById<TextView>(id).apply {
+                text = if (ping == null) label else "$label  \u2066$ping\u2069"
+                isEnabled = RealDelay.progress == null
+            }
+        }
+    }
+
+    private fun chooseRoute(tunneled: Boolean) {
+        val set = {
+            TunnelRoute.tunneled = tunneled
+            reconnect()
+        }
+        if (tunneled && TunnelRoute.address(upName() ?: TunnelRoute.lastTested) == null) {
+            showRoute(upName())
+            askAddress(set)
+        } else set()
+    }
+
+    private fun upName() = last?.name
+
+    private fun askAddress(then: () -> Unit) {
+        val name = upName() ?: TunnelRoute.lastTested
+        val input = EditText(context).apply {
+            hint = "1.2.3.4:443"
+            textDirection = View.TEXT_DIRECTION_LTR
+            isSingleLine = true
+            setText(TunnelRoute.address(name).orEmpty())
+        }
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.route_address)
+            .setView(input)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                if (TunnelRoute.setAddress(name, input.text.toString())) then()
+                else Toast.makeText(context, R.string.route_address_bad, Toast.LENGTH_LONG).show()
+                showRoute(upName())
+            }
+            .show()
+    }
+
+    /** A running tunnel is started again, so that it takes the other way. */
+    private fun reconnect() {
+        applicationScope.launch {
+            try {
+                val manager = Application.getTunnelManager()
+                val tunnel = manager.getTunnels().firstOrNull { it.state == Tunnel.State.UP }
+                if (tunnel != null) {
+                    manager.setTunnelState(tunnel, Tunnel.State.DOWN)
+                    manager.setTunnelState(tunnel, Tunnel.State.UP)
+                }
+            } catch (e: Throwable) {
+                Toast.makeText(context, ErrorMessages[e], Toast.LENGTH_LONG).show()
+            }
+        }
+        showRoute(upName())
+    }
+
     private fun showBest() {
         findViewById<TextView>(R.id.live_best).apply {
             val progress = RealDelay.progress
@@ -91,6 +174,7 @@ class LivePanel(context: Context, attrs: AttributeSet?) : FrameLayout(context, a
         try {
             val manager = Application.getTunnelManager()
             val tunnel: ObservableTunnel? = manager.getTunnels().firstOrNull { it.state == Tunnel.State.UP }
+            showRoute(tunnel?.name)
             if (tunnel == null) {
                 last = null
                 SubscriptionManager.setActiveTunnel(null)

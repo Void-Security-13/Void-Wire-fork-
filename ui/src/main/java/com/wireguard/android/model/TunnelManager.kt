@@ -21,6 +21,7 @@ import com.wireguard.android.backend.Statistics
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.android.configStore.ConfigStore
 import com.wireguard.android.databinding.ObservableSortedKeyedArrayList
+import com.wireguard.android.util.TunnelRoute
 import com.wireguard.android.util.ErrorMessages
 import com.wireguard.android.util.SubscriptionManager
 import com.wireguard.android.util.UserKnobs
@@ -74,7 +75,7 @@ class TunnelManager(private val configStore: ConfigStore) : BaseObservable() {
                 withContext(Dispatchers.IO) { configStore.delete(tunnel.name) }
             } catch (e: Throwable) {
                 if (originalState == Tunnel.State.UP)
-                    withContext(Dispatchers.IO) { getBackend().setState(tunnel, Tunnel.State.UP, tunnel.config) }
+                    withContext(Dispatchers.IO) { getBackend().setState(tunnel, Tunnel.State.UP, tunnel.config?.let { TunnelRoute.apply(tunnel.name, it) }) }
                 throw e
             }
         } catch (e: Throwable) {
@@ -155,7 +156,7 @@ class TunnelManager(private val configStore: ConfigStore) : BaseObservable() {
 
     suspend fun setTunnelConfig(tunnel: ObservableTunnel, config: Config): Config = withContext(Dispatchers.Main.immediate) {
         tunnel.onConfigChanged(withContext(Dispatchers.IO) {
-            getBackend().setState(tunnel, tunnel.state, config)
+            getBackend().setState(tunnel, tunnel.state, TunnelRoute.apply(tunnel.name, config))
             configStore.save(tunnel.name, config)
         })!!
     }
@@ -182,7 +183,7 @@ class TunnelManager(private val configStore: ConfigStore) : BaseObservable() {
             newName = tunnel.onNameChanged(name)
             SubscriptionManager.renamed(oldName, name)
             if (originalState == Tunnel.State.UP)
-                withContext(Dispatchers.IO) { getBackend().setState(tunnel, Tunnel.State.UP, tunnel.config) }
+                withContext(Dispatchers.IO) { getBackend().setState(tunnel, Tunnel.State.UP, tunnel.config?.let { TunnelRoute.apply(tunnel.name, it) }) }
         } catch (e: Throwable) {
             throwable = e
             // On failure, we don't know what state the tunnel might be in. Fix that.
@@ -201,7 +202,7 @@ class TunnelManager(private val configStore: ConfigStore) : BaseObservable() {
         var newState = tunnel.state
         var throwable: Throwable? = null
         try {
-            newState = withContext(Dispatchers.IO) { getBackend().setState(tunnel, state, tunnel.getConfigAsync()) }
+            newState = withContext(Dispatchers.IO) { getBackend().setState(tunnel, state, TunnelRoute.apply(tunnel.name, tunnel.getConfigAsync())) }
             if (newState == Tunnel.State.UP)
                 lastUsedTunnel = tunnel
         } catch (e: Throwable) {

@@ -282,13 +282,15 @@
     <string name="live_disconnected">● قطع</string>
     <string name="live_download">↓ دانلود</string>
     <string name="live_upload">↑ آپلود</string>
+    <string name="route_direct">Direct</string>
+    <string name="route_tunnel">Tunnel</string>
+    <string name="route_address">آدرس سرور تانل ایران (IP:پورت)</string>
+    <string name="route_address_bad">به شکل IP:پورت بنویسید</string>
     <string name="best_route">بهترین مسیر</string>
     <string name="best_route_button">⚡ بهترین مسیر</string>
     <string name="best_testing">در حال تست: %1$s…</string>
-    <string name="best_direct">مستقیم (بدون VPN)</string>
     <string name="best_figures">پینگ %1$d ms · نوسان %2$d ms · بی‌پاسخ %3$d از %4$d</string>
     <string name="best_none">هیچ مسیری جواب نداد.</string>
-    <string name="best_is_direct">مسیر مستقیم بهتر است، پس VPN وصل نشد. برای سایت‌های فیلتر، خودتان یک کانفیگ را وصل کنید.</string>
     <string name="best_connected">به بهترین مسیر وصل شد: %1$s</string>
     <string name="best_no_config">اول یک کانفیگ اضافه کنید</string>
     <string name="speed_button">تست سرعت</string>
